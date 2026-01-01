@@ -1,0 +1,44 @@
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background-color: rgba(30, 45, 47, 0.5);
+  --border-color: #c57b57;
+  --color: #f1ab86;
+  --color-white: #defff2;
+  --background-white: #bfddbb;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-white);
+    height: 100vh;
+  }
+
+  form{
+    margin: 0 auto; /* Centers horizontally */
+
+
+    padding: 20px;
+    align-items: center;
+    width: 40em;
+    max-width: 400px;
+    background-color: var(--background-color);
+    border-radius: 12px;
+  }
+
+  input{
+    padding: 5px;
+    text-align: center;
+    margin: 10px;
+    border-radius: 10px;
+  }
+  button{
+    border-radius: 10px;
+    padding: 5px;
+    margin: 10px;
+    background-color: var(--background-white);
+  }
+}
