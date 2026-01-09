@@ -1,14 +1,25 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 
 const Login = () => {
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
 
-    const handleSubmit = (e: { preventDefault: () => void; }) => {
+    const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
-        console.log('Login con:', { email, password });
-    };
+    
+        const formData = new FormData();
+        formData.append("email", email);
+        formData.append("pass", password);
+    
+        const response = await fetch("/src/server/login.php", {
+          method: "POST",
+          body: formData,
+        });
+    
+        const result = await response.text();
+        console.log(result);
+      };
 
     return (
         <div className="relative min-h-screen w-full flex items-center justify-center bg-[#1e2d2f] overflow-hidden">
@@ -32,12 +43,13 @@ const Login = () => {
                     Accedi
                 </h2>
 
-                <form onSubmit={handleSubmit} className="space-y-6 w-full">
+                <form action={'/src/server/login.php'}  className="space-y-6 w-full" method='POST'>
                     <div className="space-y-4">
                         {/* Input Email */}
                         <input
                             type="email"
                             placeholder="Email"
+                            name='email'
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}
                             className="w-full px-5 py-4 rounded-xl outline-none border transition-all placeholder-opacity-50"
@@ -53,6 +65,7 @@ const Login = () => {
                         <input
                             type="password"
                             placeholder="Password"
+                            name='pass'
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
                             className="w-full px-5 py-4 rounded-xl outline-none border transition-all placeholder-opacity-50"
