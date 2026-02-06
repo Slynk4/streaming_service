@@ -6,12 +6,11 @@
     <title>Document</title>
 </head>
 <body>
-    hello   
    <?php 
         echo '<div> hello 2</div>';
 
-       foreach ($_POST as $element){
-        echo $element;
+       foreach ($_POST as $key=>$element){
+        echo "$key : $element";
        }
    ?>
 </body>
