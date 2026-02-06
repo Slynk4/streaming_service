@@ -1,0 +1,28 @@
+
+services:
+  web:
+    image: php:apache
+    volumes:
+      - ./server:/var/www/html
+    ports:
+      - "80:80"
+
+  db:
+    image: mysql:latest
+    volumes:
+      - db:/var/lib/mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: password
+      MYSQL_DATABASE: db
+      MYSQL_USER: user
+      MYSQL_PASSWORD: password
+
+  phpmyadmin:
+    image: phpmyadmin
+    restart: always
+    ports:
+      - "8080:80"
+    environment:
+      - PMA_ARBITRARY=1
+volumes:
+  db:
