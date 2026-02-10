@@ -1,5 +1,8 @@
 <?php
 header("Content-Type: application/json");
+header("Access-Control-Allow-Origin: http://localhost:5173");
+header("Access-Control-Allow-Methods: POST, OPTIONS");
+header("Access-Control-Allow-Headers: Content-Type");
 
 // Emulate a database with an array
 $data = [
@@ -12,6 +15,12 @@ $requestMethod = $_SERVER['REQUEST_METHOD'];
 
 // Parse URL to get the requested resource
 $requestUri = explode('/', trim($_SERVER['REQUEST_URI'], '/'));
+
+// 
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit();
+}
 
 // Route based on the request method
 switch ($requestMethod) {
@@ -30,10 +39,10 @@ switch ($requestMethod) {
     case 'POST':
         // Create a new user (simple example using input from a JSON body)
         $input = json_decode(file_get_contents('php://input'), true);
-        if (isset($input['name'])) {
-            $newUser = ["id" => count($data) + 1, "name" => $input['name']];
+        if (isset($input['email'])) {
+            $newUser = ["id" => count($data) + 1, "email" => $input['email']];
             $data[] = $newUser;
-            echo json_encode($newUser);
+            echo json_encode($data);
         } else {
             http_response_code(400);
             echo json_encode(["message" => "Invalid input"]);
@@ -47,7 +56,7 @@ switch ($requestMethod) {
             $input = json_decode(file_get_contents('php://input'), true);
             foreach ($data as &$user) {
                 if ($user['id'] === $id) {
-                    $user['name'] = $input['name'] ?? $user['name'];
+                    $user['email'] = $input['email'] ?? $user['email'];
                     echo json_encode($user);
                     break;
                 }

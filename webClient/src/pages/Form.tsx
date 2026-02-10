@@ -23,7 +23,6 @@ const Login = () => {
 
     return (
         <div className="relative min-h-screen w-full flex items-center justify-center bg-[#1e2d2f] overflow-hidden">
-            {/* Immagine di Sfondo con Overlay basato sui tuoi colori */}
             <div
                 className="absolute inset-0 z-0 bg-cover bg-center opacity-40"
                 style={{ backgroundImage: "url('https://images.unsplash.com/photo-1502232430042-c2a22c072237?q=80&w=2070')" }}
@@ -43,11 +42,47 @@ const Login = () => {
                     Accedi
                 </h2>
 
-                <form action={'/src/server/login.php'}  className="space-y-6 w-full" method='POST'>
+                <form action={
+                    () =>{
+                        //let result = document.querySelector('.result')!;
+                        let pass = (document.querySelector('#pass') as HTMLInputElement).value;
+                        let email = (document.querySelector('#email') as HTMLInputElement).value;
+
+                        // Creating a XHR object
+                        let xhr = new XMLHttpRequest();
+                        let url = "http://localhost/dashboard/progetto_fine_anno/streaming_service/server/login.php";
+
+                        // open a connection
+                        xhr.open("POST", url, true);
+
+                        // Set the request header i.e. which type of content you are sending
+                        xhr.setRequestHeader("Content-Type", "application/json");
+
+                        // Create a state change callback
+                        xhr.onreadystatechange = function () {
+                            if (xhr.readyState === 4 && xhr.status === 200) {
+                            
+                                // Print received data from server
+                                console.log(this.responseText);
+                            
+                            }
+                        };
+                    
+                        // Converting JSON data to string
+                       
+                        var data = JSON.stringify({ "pass": pass, "email": email,  });
+                        console.log(data);
+                        // Sending data with the request
+                        xhr.send(data);
+                    } 
+                }  
+                    className="space-y-6 w-full"
+                    method='POST'>
                     <div className="space-y-4">
                         {/* Input Email */}
                         <input
                             type="email"
+                            id='email'
                             placeholder="Email"
                             name='email'
                             value={email}
@@ -65,6 +100,7 @@ const Login = () => {
                         <input
                             type="password"
                             placeholder="Password"
+                            id='pass'
                             name='pass'
                             value={password}
                             onChange={(e) => setPassword(e.target.value)}
