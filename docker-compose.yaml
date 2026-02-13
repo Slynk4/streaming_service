@@ -10,6 +10,7 @@ services:
   db:
     image: mysql:latest
     volumes:
+      - /database:/docker-entrypoint-initdb.d/
       - db:/var/lib/mysql
     environment:
       MYSQL_ROOT_PASSWORD: password
