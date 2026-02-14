@@ -1,0 +1,7 @@
+CREATE TABLE genere(
+
+    genereId INT AUTO_INCREMENT PRIMARY KEY,
+
+    genere VARCHAR(20) NOT NULL
+
+);
