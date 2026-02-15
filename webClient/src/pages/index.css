@@ -4,7 +4,8 @@
 @tailwind utilities;
 
 :root {
-  --background-color: rgba(30, 45, 47, 0.5);
+  --text-color: #151b1b;
+  --background-color: rgba(30, 45, 47, 0.555);
   --border-color: #c57b57;
   --color: #f1ab86;
   --color-white: #defff2;
@@ -14,18 +15,25 @@
 @layer base {
   body {
     background-color: var(--color-white);
-    height: 100vh;
+    border: black 1px solid;
   }
 
   form{
-    margin: 0 auto; /* Centers horizontally */
+    margin: 0 auto; /* Centers horizontally*/
 
+
+    height: 60vh;
     padding: 20px;
     align-items: center;
     width: 40em;
     max-width: 400px;
     background-color: var(--background-color);
     border-radius: 12px;
+  }
+
+  body, #root {
+  min-height: 97vh;
+  border: black 2px solid;
   }
 
   input{

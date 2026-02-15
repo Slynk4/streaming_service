@@ -6,7 +6,7 @@ import Login from './pages/Form.tsx'
 
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
+  
     <Login />
-  </StrictMode>,
+    
 )
