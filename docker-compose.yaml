@@ -28,7 +28,7 @@ services:
       PMA_ARBITRARY: 1
 
   react:
-    image: node:18
+    image: node:22
     working_dir: /app
     volumes:
       - ./webClient:/app
