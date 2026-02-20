@@ -27,5 +27,17 @@ services:
     environment:
       PMA_ARBITRARY: 1
 
+  react:
+    image: node:18
+    working_dir: /app
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    command: sh -c "npm install && npm start"
+    environment:
+      - HOST=0.0.0.0
+
 volumes:
   db:
