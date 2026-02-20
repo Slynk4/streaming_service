@@ -9,5 +9,4 @@ BEGIN
     FROM eutente
     WHERE eutente.email = p_email;
 END
-
 DELIMITER ;
