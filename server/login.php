@@ -5,10 +5,9 @@ header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
 // Emulate a database with an array
-$data = [
-    ["id" => 1, "name" => "John Doe"],
-    ["id" => 2, "name" => "Jane Smith"]
-];
+require_once 'connect.php';
+
+$data = $conn->query("SELECT * FROM `utente` WHERE email = :email ");
 
 // Get the request method
 $requestMethod = $_SERVER['REQUEST_METHOD'];
@@ -40,9 +39,19 @@ switch ($requestMethod) {
         // Create a new user (simple example using input from a JSON body)
         $input = json_decode(file_get_contents('php://input'), true);
         if (isset($input['email'])) {
+            $data->bindParam(":email", $input['email']);
+            if(count($data->fetch()) >= 1){
+                echo json_encode(['message' => "you are already register"]);
+                http_response_code(409);
+            } else {
+
+            
+            /*
             $newUser = ["id" => count($data) + 1, "email" => $input['email']];
             $data[] = $newUser;
             echo json_encode($data);
+            */
+            };
         } else {
             http_response_code(400);
             echo json_encode(["message" => "Invalid input"]);
