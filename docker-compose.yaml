@@ -27,7 +27,7 @@ services:
     environment:
       PMA_ARBITRARY: 1
 
- react:
+  react:
     image: node:18
     working_dir: /app
     volumes:
