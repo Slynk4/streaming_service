@@ -11,7 +11,7 @@ export default defineConfig({
   ],
   server: {
     host: true,
-    port: 5173,
+    port: 5200,
     allowedHosts: 'all', // replace with your actual CF hostname
   },
 })
