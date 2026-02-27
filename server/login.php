@@ -1,13 +1,13 @@
 <?php
 header("Content-Type: application/json");
-header("Access-Control-Allow-Origin: http://localhost:5173");
+header("Access-Control-Allow-Origin: http://localhost");
 header("Access-Control-Allow-Methods: POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type");
 
 // Emulate a database with an array
 require_once 'connect.php';
 
-$data = $conn->query("SELECT * FROM `utente` WHERE email = :email ");
+$data = $conn->query("SELECT * FROM `utente`");
 
 // Get the request method
 $requestMethod = $_SERVER['REQUEST_METHOD'];
