@@ -36,6 +36,11 @@ services:
     ports:
       - "5200:5200"
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5200"
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run -d --token eyJhIjoiMDlmODhmZGM5NDE5NzM3MDQyM2VhNjEzYzljMzA2N2IiLCJ0IjoiMGVkM2I0MmQtMzVjOC00ODgyLTk5ZjAtYTU5YjUwYTNjZjRlIiwicyI6Ik9HWXlNakF6T0RJdE1HTm1OeTAwTURRNUxXRTJNakF0WW1ZME16RXhZemcwTkdVeSJ9
+    restart: unless-stopped
+    network_mode: host
     
 volumes:
   db:
