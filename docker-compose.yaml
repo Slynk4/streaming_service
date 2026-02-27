@@ -3,6 +3,7 @@ version: "3.3"
 services:
   web:
     image: php:apache
+    build: .
     volumes:
       - ./server:/var/www/html
     ports:
@@ -14,7 +15,7 @@ services:
       - /database:/docker-entrypoint-initdb.d/
       - db:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: slynk
       MYSQL_DATABASE: db
       MYSQL_USER: user
       MYSQL_PASSWORD: password
@@ -26,6 +27,7 @@ services:
       - "8080:80"
     environment:
       PMA_ARBITRARY: 1
+    
 
   react:
     image: node:22
@@ -36,6 +38,13 @@ services:
     ports:
       - "5200:5200"
     command: sh -c "npm install && npm run dev -- --host 0.0.0.0 --port 5200"
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    command: tunnel --no-autoupdate run -d --token eyJhIjoiMDlmODhmZGM5NDE5NzM3MDQyM2VhNjEzYzljMzA2N2IiLCJ0IjoiMGVkM2I0MmQtMzVjOC00ODgyLTk5ZjAtYTU5YjUwYTNjZjRlIiwicyI6Ik9HWXlNakF6T0RJdE1HTm1OeTAwTURRNUxXRTJNakF0WW1ZME16RXhZemcwTkdVeSJ9
+    restart: unless-stopped
+    network_mode: host
+
 
 volumes:
   db:

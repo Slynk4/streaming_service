@@ -15,7 +15,7 @@ const Login = () => {
                     
 
         //let url = "http://localhost/dashboard/progetto_fine_anno/streaming_service/server/login.php";
-        let url = 'http://localhost/login.php';
+        let url = 'http://localhost:80';
         // open a connection
         xhr.open("POST", url, true);
 
