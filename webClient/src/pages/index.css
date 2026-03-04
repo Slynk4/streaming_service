@@ -16,36 +16,9 @@
   body {
     background-color: var(--color-white);
     border: black 1px solid;
+    padding: 0px;
   }
 
-  form{
-    margin: 0 auto; /* Centers horizontally*/
 
 
-    height: 60vh;
-    padding: 20px;
-    align-items: center;
-    width: 40em;
-    max-width: 400px;
-    background-color: var(--background-color);
-    border-radius: 12px;
-  }
-
-  body, #root {
-  min-height: 97vh;
-  border: black 2px solid;
-  }
-
-  input{
-    padding: 5px;
-    text-align: center;
-    margin: 10px;
-    border-radius: 10px;
-  }
-  button{
-    border-radius: 10px;
-    padding: 5px;
-    margin: 10px;
-    background-color: var(--background-white);
-  }
 }

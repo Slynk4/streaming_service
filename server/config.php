@@ -1,15 +1,8 @@
 <?php
-// cahnage for worck (home, school)
-    $host = 'db';
-    $db = 'stremingService';
 
-//  school    
-/*
-    $user = 'root';
-    $passwors = '';
-*/
-//  home 
+    $host = 'db';
+
+    $db   = 'db';
 
     $user = 'user';
-    $passwors = 'password';
-
+    $password = 'password';
