@@ -1,7 +1,6 @@
 services:
   web:
     build: .
-    image: my-php-apache
     volumes:
       - ./server:/var/www/html
     ports:
