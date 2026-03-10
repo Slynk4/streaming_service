@@ -6,7 +6,7 @@ import Applicazione from './filmApp.tsx';
 
 type Page = 'login' | 'register';
 
-const DURATION = 380;
+const DURATION = 100;
 
 const App = () => {
   const [page, setPage]           = useState<Page>('login');
@@ -27,6 +27,7 @@ const App = () => {
       setTimeout(() => {
         setAnimClass('');
         busy.current = false;
+        console.log("hello");
       }, DURATION);
     }, DURATION);
   };
@@ -92,15 +93,21 @@ const App = () => {
 
         @keyframes spin { to { transform: rotate(360deg); } }
         .spin { animation: spin .1s linear infinite; }
-
       `}</style>
 
       <div
         className={animClass}
         style={{ width: '100%', height: '100%', willChange: 'transform, opacity' }}
       >
-        <Applicazione></Applicazione>
+      <Applicazione></Applicazione>
 
+        {/*{page === "login" && (
+        <Login onSwitch={() => switchPage("register")} />
+        )}
+
+        {page === "register" && (
+        <Register onSwitch={() => switchPage("login")} />
+        )}*/}
       </div>
     </>
   );
