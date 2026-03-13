@@ -12,6 +12,6 @@ export default defineConfig({
   server: {
     host: true,
     port: 5200,
-    allowedHosts: '*', // replace with your actual CF hostname
+    allowedHosts: ['stream.slynk.org'], // explicitly allow this host
   },
 })
