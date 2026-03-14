@@ -1,4 +1,5 @@
 <?php
+
 /**
  * upload.php — File upload endpoint for film video files
  *
@@ -8,16 +9,29 @@
  * Protected: requires Authorization: Bearer <token>
  */
 
+<<<<<<< HEAD
 
 require_once __DIR__ . '/cors.php';
 setCorsHeaders();
+=======
+/*
+header('Access-Control-Allow-Origin: *');
 
+header("Access-Control-Allow-Headers: Content-Type, Authorization");
+header("Access-Control-Allow-Methods: POST, OPTIONS");
+header("Access-Control-Allow-Credentials: true");
+header("Content-Type: application/json");
+>>>>>>> 64398cae4e60eb62d55d073668ad290eaf5dcc76
+
+*/
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
 require_once __DIR__ . '/connect.php';
+
+
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function jsonResponse(int $code, array $body): void

@@ -14,10 +14,14 @@ export default defineConfig({
   server: {
     host: true,
     port: 5200,
+<<<<<<< HEAD
     allowedHosts: 'all', // replace with your actual CF hostname
     hmr: {
       host: 'localhost',
       port: 5200,
     },
+=======
+    allowedHosts: ['stream.slynk.org'], // explicitly allow this host
+>>>>>>> 64398cae4e60eb62d55d073668ad290eaf5dcc76
   },
 })

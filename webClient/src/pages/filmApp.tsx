@@ -200,7 +200,6 @@ function FilmCard({ film, imdb, delay, onView, onEdit, onUpload, onDelete }) {
   const title  = imdb?.["#TITLE"]      ?? pathToQuery(film.phath);
   const year   = imdb?.["#YEAR"]       ?? null;
   const poster = imdb?.["#IMG_POSTER"] ?? null;
-  const rank   = imdb?.["#RANK"]       ?? null;
   const loaded = imdb !== undefined;
 
   return (
@@ -386,7 +385,19 @@ function UploadModal({ film, onClose, onDone }) {
     const fd = new FormData();
     fd.append("film", fileObj);
     fd.append("filename", film.phath); // tell server what filename to use
+    
+    /**  to use the fetch insted */
+    
+    try {
+      const response = fetch(UPLOAD_API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: fd,
+      });
+    } catch (e){ reject(new Error(e)); }
+   
 
+    /*
     const xhr = new XMLHttpRequest();
     xhr.open("POST", UPLOAD_API);
     xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
@@ -403,6 +414,7 @@ function UploadModal({ film, onClose, onDone }) {
     };
     xhr.onerror = (e) =>{ console.log(e); reject(new Error("Errore di rete durante l'upload"));}
     xhr.send(fd);
+    */
   });
 
   const handleUpload = async () => {
