@@ -12,10 +12,8 @@
  *   DELETE /film.php/{id}     -> delete a film
  */
 
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: http://localhost:5200');
-header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
+require_once __DIR__ . '/cors.php';
+setCorsHeaders();
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -40,14 +38,14 @@ function getJsonBody(): array
     return is_array($data) ? $data : [];
 }
 
-/*function getBearerToken(): string
+function getBearerToken(): string
 {
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (preg_match('/Bearer\s+(.+)$/i', $header, $m)) return trim($m[1]);
     return '';
-}*/
+}
 
-/*function requireAuth(PDO $pdo): array
+function requireAuth(PDO $pdo): array
 {
     $token = getBearerToken();
 
@@ -75,7 +73,7 @@ function getJsonBody(): array
     }
 
     return ['utenteId' => (int)$user['utenteId'], 'email' => $user['email']];
-}*/
+}
 
 // ── Router ────────────────────────────────────────────────────────────────────
 
@@ -91,12 +89,11 @@ if (preg_match('#^/(\d+)$#', $path, $m)) {
     $path   = '/id';
 }
 
-
 // ════════════════════════════════════════════════════════════════════════
 // GET /  ->  list all films
 // ════════════════════════════════════════════════════════════════════════
 if ($path === '/' && $method === 'GET') {
-    //requireAuth($pdo);
+    requireAuth($pdo);
 
     $limit  = min((int)($_GET['limit']  ?? 20), 100);
     $offset = max((int)($_GET['offset'] ?? 0),  0);
@@ -133,7 +130,7 @@ if ($path === '/' && $method === 'GET') {
 // GET /{id}  ->  single film
 // ════════════════════════════════════════════════════════════════════════
 if ($path === '/id' && $method === 'GET') {
-    //requireAuth($pdo);
+    requireAuth($pdo);
 
     try {
         $stmt = $pdo->prepare(
@@ -156,17 +153,16 @@ if ($path === '/id' && $method === 'GET') {
 // POST /  ->  create a new film
 // ════════════════════════════════════════════════════════════════════════
 if ($path === '/' && $method === 'POST') {
-    //requireAuth($pdo);
+    requireAuth($pdo);
 
     $body       = getJsonBody();
     $durataFilm = $body['durataFilm'] ?? null;
     $phath      = trim($body['phath'] ?? '');
 
-    // Validation
     $errors = [];
-    if ($durataFilm === null)                          $errors[] = 'durataFilm e obbligatorio.';
-    elseif (!is_numeric($durataFilm) || $durataFilm <= 0) $errors[] = 'durataFilm deve essere un numero positivo.';
-    if ($phath === '')                                 $errors[] = 'phath e obbligatorio.';
+    if ($durataFilm === null)                                 $errors[] = 'durataFilm e obbligatorio.';
+    elseif (!is_numeric($durataFilm) || $durataFilm <= 0)    $errors[] = 'durataFilm deve essere un numero positivo.';
+    if ($phath === '')                                        $errors[] = 'phath e obbligatorio.';
 
     if (!empty($errors)) {
         jsonResponse(422, ['success' => false, 'message' => 'Validazione fallita.', 'errors' => $errors]);
@@ -201,7 +197,7 @@ if ($path === '/' && $method === 'POST') {
 // PUT /{id}  ->  update a film
 // ════════════════════════════════════════════════════════════════════════
 if ($path === '/id' && $method === 'PUT') {
-    //requireAuth($pdo);
+    requireAuth($pdo);
 
     $body   = getJsonBody();
     $set    = [];
@@ -211,7 +207,7 @@ if ($path === '/id' && $method === 'PUT') {
         if (!is_numeric($body['durataFilm']) || $body['durataFilm'] <= 0) {
             jsonResponse(422, ['success' => false, 'message' => 'durataFilm deve essere un numero positivo.']);
         }
-        $set[]               = 'durataFilm = :durataFilm';
+        $set[]                = 'durataFilm = :durataFilm';
         $params['durataFilm'] = (float)$body['durataFilm'];
     }
 
@@ -219,7 +215,7 @@ if ($path === '/id' && $method === 'PUT') {
         if (trim($body['phath']) === '') {
             jsonResponse(422, ['success' => false, 'message' => 'phath non puo essere vuoto.']);
         }
-        $set[]          = 'phath = :phath';
+        $set[]           = 'phath = :phath';
         $params['phath'] = trim($body['phath']);
     }
 
@@ -228,7 +224,6 @@ if ($path === '/id' && $method === 'PUT') {
     }
 
     try {
-        // Check film exists
         $check = $pdo->prepare("SELECT COUNT(*) FROM film WHERE filmId = :id");
         $check->execute(['id' => $filmId]);
         if ((int)$check->fetchColumn() === 0) {
@@ -248,7 +243,7 @@ if ($path === '/id' && $method === 'PUT') {
 // DELETE /{id}  ->  delete a film
 // ════════════════════════════════════════════════════════════════════════
 if ($path === '/id' && $method === 'DELETE') {
-    //requireAuth($pdo);
+    requireAuth($pdo);
 
     try {
         $check = $pdo->prepare("SELECT COUNT(*) FROM film WHERE filmId = :id");

@@ -211,7 +211,6 @@ function FilmCard({ film, imdb, delay, onView, onEdit, onUpload, onDelete }) {
           : <div style={{ width:"100%", height:"100%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:40, opacity:.15 }}>🎬</div>
         }
         {film.durataFilm && <div className="chip chip-gold" style={{ position:"absolute", bottom:7, right:7 }}>{film.durataFilm}m</div>}
-        {rank && <div className="chip chip-orange" style={{ position:"absolute", top:7, left:7 }}>#{rank}</div>}
         <div className="card-actions" onClick={e => e.stopPropagation()}>
           <button className="btn btn-ghost btn-sm"  onClick={onEdit}>✏</button>
           <button className="btn btn-upload btn-sm" onClick={onUpload}>⬆ File</button>
@@ -402,7 +401,7 @@ function UploadModal({ film, onClose, onDone }) {
         else reject(new Error(res.message || "Errore upload"));
       } catch { reject(new Error("Risposta non valida dal server")); }
     };
-    xhr.onerror = () => reject(new Error("Errore di rete durante l'upload"));
+    xhr.onerror = (e) =>{ console.log(e); reject(new Error("Errore di rete durante l'upload"));}
     xhr.send(fd);
   });
 

@@ -9,9 +9,15 @@ export default defineConfig({
       },
     }),
   ],
+
+
   server: {
     host: true,
     port: 5200,
     allowedHosts: 'all', // replace with your actual CF hostname
+    hmr: {
+      host: 'localhost',
+      port: 5200,
+    },
   },
 })
