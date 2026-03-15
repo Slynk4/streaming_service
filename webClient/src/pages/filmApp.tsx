@@ -21,7 +21,6 @@ export default function FilmApp() {
 
   const loadFilms = useCallback(async () => {
     setLoading(true); setError(null);
-    console.log(authHdr());
     try {
       const res  = await fetch(`${DB_API}`, { headers: authHdr() });
       const data = await res.json();
@@ -387,8 +386,7 @@ function UploadModal({ film, onClose, onDone }) {
     fd.append("film", fileObj);
     fd.append("filename", film.phath);
 
- 
-
+    
     fetch(UPLOAD_API, {
       method: "POST",
       headers: { "Authorization": `Bearer ${getToken()}` },
@@ -400,6 +398,7 @@ function UploadModal({ film, onClose, onDone }) {
       try {
         res = await response.json();
       } catch {
+        console.log(response);
         reject(new Error("Risposta non valida dal server"));
         return;
       }

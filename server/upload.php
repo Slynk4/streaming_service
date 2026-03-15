@@ -26,8 +26,17 @@ function jsonResponse(int $code, array $body): void
 
 function getBearerToken(): string
 {
+    $headers = getallheaders();
+    
+    foreach ($headers as $key => $value) {
+        if (strtolower($key) === 'authorization') {
+            if (preg_match('/Bearer\s+(.+)$/i', $value, $m)) return trim($m[1]);
+        }
+    }
+
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (preg_match('/Bearer\s+(.+)$/i', $header, $m)) return trim($m[1]);
+
     return '';
 }
 
@@ -60,7 +69,7 @@ function requireAuth(PDO $pdo): array
 // ── Config ────────────────────────────────────────────────────────────────────
 define('UPLOAD_DIR',  __DIR__ . '/uploads/films/');
 define('UPLOAD_URL',  '/uploads/films/');
-define('MAX_SIZE',    1024 * 1024 * 1024 * 4); // 4 GB
+define('MAX_SIZE',    1024 * 1024 * 1024 * 10); // 10 GB
 define('ALLOWED_EXT', ['mp4', 'mkv', 'avi', 'mov', 'webm']);
 
 // ── Only POST allowed ─────────────────────────────────────────────────────────
@@ -92,7 +101,7 @@ if ($error !== UPLOAD_ERR_OK) {
 
 // Size check
 if ($file['size'] > MAX_SIZE) {
-    jsonResponse(413, ['success' => false, 'message' => 'File troppo grande. Massimo 4 GB.']);
+    jsonResponse(413, ['success' => false, 'message' => 'File troppo grande. Massimo 10 GB.']);
 }
 
 // Extension check
