@@ -4,7 +4,7 @@ import Register from './register.tsx';
 
 import Applicazione from './filmApp.tsx';
 
-type Page = 'login' | 'register';
+type Page = 'login' | 'register' | 'app';
 
 const DURATION = 100;
 
@@ -30,6 +30,11 @@ const App = () => {
         console.log("hello");
       }, DURATION);
     }, DURATION);
+  };
+
+  const goToApp = () => {
+    setPage('app');
+    setAnimClass('');
   };
 
   return (
@@ -99,15 +104,19 @@ const App = () => {
         className={animClass}
         style={{ width: '100%', height: '100%', willChange: 'transform, opacity' }}
       >
-      <Applicazione></Applicazione>
 
-        {/*{page === "login" && (
-        <Login onSwitch={() => switchPage("register")} />
+        {page === 'login' && (
+          <Login onSwitch={() => switchPage('register')} onSuccess={goToApp} />
         )}
 
-        {page === "register" && (
-        <Register onSwitch={() => switchPage("login")} />
-        )}*/}
+        {page === 'register' && (
+          <Register onSwitch={() => switchPage('login')} />
+        )}
+
+        {page === 'app' && (
+          <Applicazione />
+        )}
+
       </div>
     </>
   );

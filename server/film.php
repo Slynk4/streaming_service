@@ -44,10 +44,23 @@ function getJsonBody(): array
 
 function getBearerToken(): string
 {
+    // getallheaders() works with both mod_php and PHP-FPM
+    $headers = getallheaders();
+    
+    // Case-insensitive search (headers can vary in capitalization)
+    foreach ($headers as $key => $value) {
+        if (strtolower($key) === 'authorization') {
+            if (preg_match('/Bearer\s+(.+)$/i', $value, $m)) return trim($m[1]);
+        }
+    }
+
+    // Fallback to $_SERVER just in case
     $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
     if (preg_match('/Bearer\s+(.+)$/i', $header, $m)) return trim($m[1]);
+
     return '';
 }
+
 
 function requireAuth(PDO $pdo): array
 {
@@ -56,7 +69,7 @@ function requireAuth(PDO $pdo): array
     if ($token === '') {
         jsonResponse(401, [
             'success' => false,
-            'message' => 'Token mancante. Header richiesto: Authorization: Bearer <token>',
+            'message' => "Token mancante. Header richiesto: Authorization: Bearer <$token>",
         ]);
     }
 
@@ -262,6 +275,15 @@ if ($path === '/id' && $method === 'DELETE') {
     } catch (PDOException $e) {
         jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
     }
+}
+
+if ($path === '/debug' && $method === 'GET') {
+    jsonResponse(200, [
+        'SERVER'       => $_SERVER,
+        'HTTP_AUTH'    => $_SERVER['HTTP_AUTHORIZATION']        ?? 'NOT SET',
+        'REDIRECT_AUTH'=> $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? 'NOT SET',
+        'ALL_HEADERS'  => getallheaders(),
+    ]);
 }
 
 // ── 404 ───────────────────────────────────────────────────────────────────────

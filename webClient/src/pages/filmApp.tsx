@@ -21,6 +21,7 @@ export default function FilmApp() {
 
   const loadFilms = useCallback(async () => {
     setLoading(true); setError(null);
+    console.log(authHdr());
     try {
       const res  = await fetch(`${DB_API}`, { headers: authHdr() });
       const data = await res.json();
@@ -384,37 +385,30 @@ function UploadModal({ film, onClose, onDone }) {
   const doUpload = () => new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append("film", fileObj);
-    fd.append("filename", film.phath); // tell server what filename to use
-    
-    /**  to use the fetch insted */
-    
-    try {
-      const response = fetch(UPLOAD_API, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: fd,
-      });
-    } catch (e){ reject(new Error(e)); }
-   
+    fd.append("filename", film.phath);
 
-    /*
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", UPLOAD_API);
-    xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
+ 
 
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) setPct(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onload = () => {
+    fetch(UPLOAD_API, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${getToken()}` },
+      // ⚠️ Do NOT set Content-Type manually — browser sets it with the correct boundary for FormData
+      body: fd,
+    })
+    .then(async (response) => {
+      let res;
       try {
-        const res = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300 && res.success) resolve(res.data.path);
-        else reject(new Error(res.message || "Errore upload"));
-      } catch { reject(new Error("Risposta non valida dal server")); }
-    };
-    xhr.onerror = (e) =>{ console.log(e); reject(new Error("Errore di rete durante l'upload"));}
-    xhr.send(fd);
-    */
+        res = await response.json();
+      } catch {
+        reject(new Error("Risposta non valida dal server"));
+        return;
+      }
+      if (response.ok && res.success) resolve(res.data.path);
+      else reject(new Error(res.message || "Errore upload"));
+    })
+    .catch((e) => {
+      reject(new Error("Errore di rete durante l'upload"));
+    });
   });
 
   const handleUpload = async () => {

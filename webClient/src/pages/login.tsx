@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from 'react';
 
 interface LoginProps {
-  onSwitch: () => void;
+  onSwitch?: () => void;
+  onSuccess: () => void;
 }
 
-const Login = ({ onSwitch }: LoginProps) => {
+const Login = (
+  { onSwitch, onSuccess }: LoginProps
+) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -23,10 +26,11 @@ const Login = ({ onSwitch }: LoginProps) => {
       });
 
       const data = await response.json();
-      console.log(data``);
+      localStorage.setItem('token', data.data.token);
       if (!response.ok) throw new Error(data.message || 'Something went wrong');
 
       setMessage({ text: 'Accesso effettuato con successo!', type: 'success' });
+      setTimeout(() => onSuccess(), 900);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Errore durante il login';
       setMessage({ text: msg, type: 'error' });
@@ -113,7 +117,6 @@ const Login = ({ onSwitch }: LoginProps) => {
         @keyframes spin { to { transform: rotate(360deg); } }
       `}</style>
 
-      {/* ── Wrapper ──────────────────────────────────────────────────────────── */}
       <div
         className="font-body"
         style={{ display: 'flex', minHeight: '100vh', background: '#0f1a1a' }}
@@ -130,17 +133,14 @@ const Login = ({ onSwitch }: LoginProps) => {
           justifyContent: 'center',
           padding: '4rem 5rem',
         }}>
-          {/* Blobs */}
           <div className="blob" style={{ width: 420, height: 420, background: 'rgba(197,123,87,0.13)', top: -80, left: -120 }} />
           <div className="blob" style={{ width: 300, height: 300, background: 'rgba(191,221,187,0.07)', bottom: 60, right: -60 }} />
 
-          {/* Vertical accent rule */}
           <div style={{
             position: 'absolute', left: 0, top: 0, bottom: 0, width: 3,
             background: 'linear-gradient(180deg, transparent, var(--border-color) 40%, transparent)',
           }} />
 
-          {/* Content */}
           <div style={{ position: 'relative', zIndex: 1, maxWidth: 420 }}>
             <p className="font-display fade-up-1" style={{
               fontSize: '0.75rem', letterSpacing: '0.22em',
@@ -198,7 +198,6 @@ const Login = ({ onSwitch }: LoginProps) => {
         }}>
           <div style={{ width: '100%', maxWidth: 400 }}>
 
-            {/* Header */}
             <div className="fade-up-1" style={{ marginBottom: '2.5rem' }}>
               <h2 className="font-display" style={{
                 fontSize: '2rem', color: 'var(--color-white)', marginBottom: '0.4rem',
@@ -216,10 +215,8 @@ const Login = ({ onSwitch }: LoginProps) => {
               </p>
             </div>
 
-            {/* Form */}
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
 
-              {/* Email */}
               <div className="fade-up-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{
                   fontSize: '0.78rem', color: 'rgba(222,255,242,0.4)',
@@ -238,7 +235,6 @@ const Login = ({ onSwitch }: LoginProps) => {
                 />
               </div>
 
-              {/* Password */}
               <div className="fade-up-3" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <label style={{
                   fontSize: '0.78rem', color: 'rgba(222,255,242,0.4)',
@@ -263,7 +259,6 @@ const Login = ({ onSwitch }: LoginProps) => {
                 </a>
               </div>
 
-              {/* Feedback */}
               {message && (
                 <div className="fade-up-1" style={{
                   padding: '0.75rem 1rem',
@@ -281,7 +276,6 @@ const Login = ({ onSwitch }: LoginProps) => {
                 </div>
               )}
 
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={loading}
