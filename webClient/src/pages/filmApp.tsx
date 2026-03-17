@@ -1,6 +1,7 @@
 // @ts-nocheck
 // @ts-nocheck
 import { useState, useEffect, useRef, useCallback } from "react";
+import "./index.css";
 
 const DB_API     = "http://localhost/film.php";
 const UPLOAD_API = "http://localhost/upload.php";
@@ -92,47 +93,6 @@ export default function FilmApp() {
 
   return (
     <div style={{ minHeight:"100vh", background:"#0b0f0e", color:"#e6f0ed", fontFamily:"'Inter',sans-serif" }}>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&display=swap');
-        *{box-sizing:border-box;margin:0;padding:0}
-        ::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:#0b0f0e}::-webkit-scrollbar-thumb{background:#1a2420;border-radius:3px}
-        @keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
-        @keyframes slideIn{from{transform:translateX(110%);opacity:0}to{transform:translateX(0);opacity:1}}
-        .card{background:#111715;border:1px solid rgba(255,255,255,.06);border-radius:14px;overflow:hidden;cursor:pointer;transition:transform .25s,box-shadow .25s,border-color .25s}
-        .card:hover{transform:translateY(-5px);box-shadow:0 20px 50px rgba(0,0,0,.6);border-color:rgba(232,115,74,.25)}
-        .card-actions{position:absolute;inset:0;background:rgba(0,0,0,.72);opacity:0;transition:opacity .2s;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px}
-        .card:hover .card-actions{opacity:1}
-        .btn{border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
-        .btn-primary{background:#e8734a;color:#fff;padding:9px 18px;font-size:14px}
-        .btn-primary:hover{background:#d4633b;transform:translateY(-1px);box-shadow:0 6px 20px rgba(232,115,74,.35)}
-        .btn-primary:disabled{background:rgba(255,255,255,.1);color:rgba(255,255,255,.2);cursor:not-allowed;transform:none;box-shadow:none}
-        .btn-ghost{background:rgba(255,255,255,.06);color:rgba(230,240,237,.7);padding:9px 18px;font-size:14px;border:1px solid rgba(255,255,255,.08)}
-        .btn-ghost:hover{background:rgba(255,255,255,.1);color:#e6f0ed}
-        .btn-upload{background:rgba(245,166,35,.15);color:#f5a623;border:1px solid rgba(245,166,35,.3)}
-        .btn-upload:hover{background:rgba(245,166,35,.28)}
-        .btn-sm{padding:6px 11px;font-size:11px;border-radius:7px}
-        .btn-danger{background:rgba(248,113,113,.15);color:#fca5a5;border:1px solid rgba(248,113,113,.25)}
-        .btn-danger:hover{background:rgba(248,113,113,.28)}
-        .overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
-        .modal{background:#111715;border:1px solid rgba(255,255,255,.09);border-radius:18px;width:100%;animation:fadeUp .3s ease both;overflow:hidden}
-        .skeleton{background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%;animation:shimmer 1.5s linear infinite;border-radius:6px}
-        @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
-        .toast{position:fixed;bottom:24px;right:24px;z-index:50;padding:12px 20px;border-radius:12px;font-size:14px;font-weight:500;animation:slideIn .3s ease both;box-shadow:0 8px 30px rgba(0,0,0,.5)}
-        .toast-ok{background:rgba(74,222,128,.13);border:1px solid rgba(74,222,128,.28);color:#4ade80}
-        .toast-err{background:rgba(248,113,113,.13);border:1px solid rgba(248,113,113,.28);color:#fca5a5}
-        .imdb-row{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;transition:background .15s;border-bottom:1px solid rgba(255,255,255,.05)}
-        .imdb-row:last-child{border-bottom:none}
-        .imdb-row:hover{background:rgba(255,255,255,.05)}
-        .chip{padding:3px 8px;border-radius:5px;font-size:11px;font-weight:700}
-        .chip-orange{background:rgba(232,115,74,.85);color:#fff}
-        .chip-gold{background:rgba(0,0,0,.7);color:#f5a623}
-        .meta-box{background:rgba(255,255,255,.04);border-radius:9px;padding:10px 12px}
-        .label{font-size:10px;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.1em;margin-bottom:3px}
-        .drop-zone{border:2px dashed rgba(255,255,255,.1);border-radius:12px;padding:28px 16px;text-align:center;transition:all .2s;background:rgba(255,255,255,.02)}
-        .drop-zone.over{border-color:#e8734a;background:rgba(232,115,74,.06)}
-        .drop-zone.has-file{border-color:rgba(232,115,74,.4);background:rgba(232,115,74,.04)}
-      `}</style>
-
       {/* Header */}
       <header style={{ position:"sticky", top:0, zIndex:20, background:"rgba(11,15,14,.92)", backdropFilter:"blur(12px)", borderBottom:"1px solid rgba(255,255,255,.05)", padding:"14px 24px", display:"flex", alignItems:"center", gap:16 }}>
         <h1 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:26, letterSpacing:".1em", background:"linear-gradient(135deg,#e8734a,#f5a623)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", marginRight:"auto" }}>
