@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import "./index.css";
 
 interface LoginProps {
   onSwitch?: () => void;
@@ -41,82 +42,6 @@ const Login = (
 
   return (
     <>
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&display=swap');
-
-        :root {
-          --text-color:       #151b1b;
-          --background-color: rgba(30, 45, 47, 0.555);
-          --border-color:     #c57b57;
-          --color:            #f1ab86;
-          --color-white:      #defff2;
-          --background-white: #bfddbb;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body, html { height: 100%; }
-
-        .font-display { font-family: 'DM Serif Display', serif; }
-        .font-body    { font-family: 'DM Sans', sans-serif; }
-
-        @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(18px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        .fade-up-1 { animation: fadeUp 0.55s ease both 0.05s; }
-        .fade-up-2 { animation: fadeUp 0.55s ease both 0.15s; }
-        .fade-up-3 { animation: fadeUp 0.55s ease both 0.25s; }
-        .fade-up-4 { animation: fadeUp 0.55s ease both 0.35s; }
-        .fade-up-5 { animation: fadeUp 0.55s ease both 0.45s; }
-
-        @keyframes shimmer {
-          0%   { background-position: -200% center; }
-          100% { background-position:  200% center; }
-        }
-        .text-shimmer {
-          background: linear-gradient(90deg, var(--color-white) 30%, var(--color) 50%, var(--color-white) 70%);
-          background-size: 200% auto;
-          -webkit-background-clip: text;
-          -webkit-text-fill-color: transparent;
-          background-clip: text;
-          animation: shimmer 4s linear infinite;
-        }
-
-        .input-field {
-          background: var(--background-color);
-          border: 1px solid rgba(197, 123, 87, 0.35);
-          color: var(--color-white);
-          transition: border-color 0.2s, background 0.2s, box-shadow 0.2s;
-        }
-        .input-field:focus {
-          outline: none;
-          border-color: var(--border-color);
-          background: rgba(30, 45, 47, 0.85);
-          box-shadow: 0 0 0 3px rgba(197, 123, 87, 0.18);
-        }
-        .input-field::placeholder { color: rgba(222, 255, 242, 0.3); }
-
-        .btn-primary {
-          background: linear-gradient(135deg, var(--border-color) 0%, #a0522d 100%);
-          transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
-        }
-        .btn-primary:hover:not(:disabled) {
-          opacity: 0.92;
-          transform: translateY(-1px);
-          box-shadow: 0 8px 24px rgba(197, 123, 87, 0.38);
-        }
-        .btn-primary:active:not(:disabled) { transform: translateY(0); }
-
-        .blob {
-          position: absolute;
-          border-radius: 50%;
-          filter: blur(80px);
-          pointer-events: none;
-        }
-
-        @keyframes spin { to { transform: rotate(360deg); } }
-      `}</style>
-
       <div
         className="font-body"
         style={{ display: 'flex', minHeight: '100vh', background: '#0f1a1a' }}
