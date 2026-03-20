@@ -3,6 +3,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import "./index.css";
 
+import Header from '../pages/application/header';
+
 const DB_API     = "http://localhost/film.php";
 const UPLOAD_API = "http://localhost/upload.php";
 const IMDB_API   = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
@@ -94,17 +96,13 @@ export default function FilmApp() {
   return (
     <div style={{ minHeight:"100vh", background:"#0b0f0e", color:"#e6f0ed", fontFamily:"'Inter',sans-serif" }}>
       {/* Header */}
-      <header style={{ position:"sticky", top:0, zIndex:20, background:"rgba(11,15,14,.92)", backdropFilter:"blur(12px)", borderBottom:"1px solid rgba(255,255,255,.05)", padding:"14px 24px", display:"flex", alignItems:"center", gap:16 }}>
-        <h1 style={{ fontFamily:"'Bebas Neue',sans-serif", fontSize:26, letterSpacing:".1em", background:"linear-gradient(135deg,#e8734a,#f5a623)", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", marginRight:"auto" }}>
-          Cineteca
-          <span style={{ fontFamily:"Inter", fontSize:12, color:"rgba(255,255,255,.25)", WebkitTextFillColor:"rgba(255,255,255,.25)", marginLeft:10, letterSpacing:".15em" }}>{films.length} film</span>
-        </h1>
-        <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Cerca film…"
-          style={{ width:200, background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.1)", color:"#e6f0ed", borderRadius:9, padding:"9px 14px", fontFamily:"inherit", fontSize:14, outline:"none" }} />
-        <button className="btn btn-primary" onClick={() => setModal({ type:"form", film:{ durataFilm:"", phath:"" } })}>
-          <span style={{ fontSize:18, lineHeight:1 }}>+</span> Aggiungi
-        </button>
-      </header>
+      
+      <Header 
+        setModal  = {setModal}
+        setSearch = {setSearch}
+        search    = {search}
+        films     = {films}
+      ></Header>
 
       {/* Main */}
       <main style={{ padding:24, maxWidth:1400, margin:"0 auto" }}>

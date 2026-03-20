@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import "./index.css";
+import '../pages/index.css';
 
 type Feedback = { text: string; type: 'success' | 'error' } | null;
 
