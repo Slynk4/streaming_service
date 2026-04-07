@@ -1,6 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import "./index.css";
 
+type ApiEnvelope<T = unknown> = {
+  success: boolean;
+  message: string | null;
+  data: T | null;
+  errors: string[] | null;
+  meta: Record<string, unknown> | null;
+};
+
 interface LoginProps {
   onSwitch?: () => void;
   onSuccess: () => void;
@@ -23,12 +31,18 @@ const Login = (
       const response = await fetch('http://localhost/login.php/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
         body: JSON.stringify({ email, pass: password }),
       });
 
-      const data = await response.json();
-      localStorage.setItem('token', data.data.token);
-      if (!response.ok) throw new Error(data.message || 'Something went wrong');
+      const payload = (await response.json()) as ApiEnvelope<{ token?: string }>;
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.errors?.[0] || payload.message || 'Something went wrong');
+      }
+
+      const token = payload.data?.token;
+      if (!token) throw new Error('Token non ricevuto dal server');
+      localStorage.setItem('token', token);
 
       setMessage({ text: 'Accesso effettuato con successo!', type: 'success' });
       setTimeout(() => onSuccess(), 900);

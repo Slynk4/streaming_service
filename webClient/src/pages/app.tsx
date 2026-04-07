@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Login from './login.tsx';
 import Register from './register.tsx';
 
@@ -12,6 +12,7 @@ const DURATION = 100;
 const App = () => {
   const [page, setPage]           = useState<Page>('login');
   const [animClass, setAnimClass] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
   const busy = useRef(false);
 
   const switchPage = (next: Page) => {
@@ -37,6 +38,48 @@ const App = () => {
     setAnimClass('');
   };
 
+  const logout = async () => {
+    const token = localStorage.getItem('token') || '';
+    try {
+      await fetch('http://localhost/login.php/logout', {
+        method: 'POST',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+    } catch {
+      // Ignore network errors; local logout still proceeds.
+    } finally {
+      localStorage.removeItem('token');
+      setPage('login');
+      setAnimClass('');
+    }
+  };
+
+  useEffect(() => {
+    const restoreSession = async () => {
+      try {
+        const response = await fetch('http://localhost/login.php/session', {
+          method: 'GET',
+          credentials: 'include',
+        });
+        const payload = await response.json();
+        const token = payload?.data?.token;
+        if (response.ok && payload?.success && token) {
+          localStorage.setItem('token', token);
+          setPage('app');
+        }
+      } catch {
+        // Keep user on login/register when session restore fails.
+      } finally {
+        setCheckingSession(false);
+      }
+    };
+
+    restoreSession();
+  }, []);
+
+  if (checkingSession) return null;
+
   return (
     <>
       <div
@@ -49,11 +92,11 @@ const App = () => {
         )}
 
         {page === 'register' && (
-          <Register onSwitch={() => switchPage('login')} />
+          <Register onSwitch={() => switchPage('login')} onSuccess={goToApp}/>
         )}
 
         {page === 'app' && (
-          <Applicazione />
+          <Applicazione onLogout={logout} />
         )}
 
       </div>

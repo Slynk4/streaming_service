@@ -15,7 +15,11 @@ function FormModal({
       IMDB_API : any
     }) {
   const isEdit = !!film.filmId;
-  const [form,        setForm]        = useState({ durataFilm: film.durataFilm ?? "", phath: film.phath ?? "" });
+  const [form,        setForm]        = useState({
+    durataFilm: film.durataFilm ?? "",
+    phath: film.phath ?? "",
+    watchlist: !!film.watchlist
+  });
   const [imdbResults, setImdbResults] = useState([]);
   const [imdbLoading, setImdbLoading] = useState(false);
   const debounce : any = useRef(null);
@@ -37,7 +41,8 @@ function FormModal({
   }, [form.phath]);
 
   const pickResult = (r: any) => {
-    const slug = (r["#Title"] || "").toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const title = r["#TITLE"] || r["#Title"] || "";
+    const slug = title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     set("phath", `${slug}.mp4`);
     setImdbResults([]);
   };
@@ -74,10 +79,10 @@ function FormModal({
               ? <p style={{ textAlign:"center", padding:"14px", color:"rgba(255,255,255,.2)", fontSize:13 }}>Caricamento…</p>
               : imdbResults.map((r, i) => (
                 <div key={i} className="imdb-row" onClick={() => pickResult(r)}>
-                  {r["#Poster"] && <img src={r["#Poster"]} alt="" style={{ width:30, height:44, objectFit:"cover", borderRadius:4, flexShrink:0 }} />}
+                  {(r["#IMG_POSTER"] || r["#IMG"] || r["#Poster"]) && <img src={r["#IMG_POSTER"] || r["#IMG"] || r["#Poster"]} alt="" style={{ width:30, height:44, objectFit:"cover", borderRadius:4, flexShrink:0 }} />}
                   <div style={{ flex:1, minWidth:0 }}>
-                    <p style={{ fontSize:13, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r["#Title"]}</p>
-                    <p style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>{r["Year"]}{r["imdbRating"] ? ` · #${r["imdbRating"]}` : ""}</p>
+                    <p style={{ fontSize:13, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{r["#TITLE"] || r["#Title"]}</p>
+                    <p style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>{r["#YEAR"] || r["Year"]}{r["#RANK"] ? ` · #${r["#RANK"]}` : ""}</p>
                   </div>
                   <span style={{ fontSize:11, color:"#e8734a", flexShrink:0 }}>Seleziona →</span>
                 </div>
@@ -91,6 +96,15 @@ function FormModal({
           <input type="number" min="1" step="0.5" value={form.durataFilm} onChange={e => set("durataFilm", e.target.value)} placeholder="120"
             style={{ background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.1)", color:"#e6f0ed", borderRadius:9, padding:"10px 14px", fontFamily:"inherit", fontSize:14, width:"100%", outline:"none" }} />
         </div>
+
+        <label style={{ display:"flex", alignItems:"center", gap:10, fontSize:13, color:"rgba(230,240,237,.85)" }}>
+          <input
+            type="checkbox"
+            checked={!!form.watchlist}
+            onChange={e => setForm(f => ({ ...f, watchlist: e.target.checked }))}
+          />
+          Aggiungi alla watchlist
+        </label>
       </div>
 
       <div style={{ display:"flex", gap:10, padding:"14px 22px", borderTop:"1px solid rgba(255,255,255,.06)" }}>

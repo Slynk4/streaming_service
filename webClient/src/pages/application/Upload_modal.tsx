@@ -37,29 +37,48 @@ function UploadModal({
       const fd = new FormData();
       fd.append("film", fileObj);
       fd.append("filename", film.phath);
-  
-      
-      fetch(UPLOAD_API, {
-        method: "POST",
-        headers: { "Authorization": `Bearer ${getToken()}` },
-        // ⚠️ Do NOT set Content-Type manually — browser sets it with the correct boundary for FormData
-        body: fd,
-      })
-      .then(async (response) => {
-        let res;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", UPLOAD_API, true);
+      // 20 minutes for large video files
+      xhr.timeout = 20 * 60 * 1000;
+      xhr.setRequestHeader("Authorization", `Bearer ${getToken()}`);
+
+      xhr.upload.onprogress = (e) => {
+        if (!e.lengthComputable) return;
+        const value = Math.round((e.loaded / e.total) * 100);
+        setPct(Math.max(1, Math.min(100, value)));
+      };
+
+      xhr.onload = () => {
+        let res : any = null;
         try {
-          res = await response.json();
+          res = JSON.parse(xhr.responseText || "{}");
         } catch {
-          console.log(response);
-          reject(new Error("Risposta non valida dal server"));
+          const raw = (xhr.responseText || "").trim();
+          const preview = raw ? ` Dettaglio: ${raw.slice(0, 180)}` : " Risposta vuota.";
+          reject(new Error(`Risposta non valida dal server (HTTP ${xhr.status}).${preview}`));
           return;
         }
-        if (response.ok && res.success) resolve(res.data.path);
-        else reject(new Error(res.message || "Errore upload"));
-      })
-      .catch((e) => {
+
+        if (xhr.status >= 200 && xhr.status < 300 && res.success) {
+          setPct(100);
+          resolve(res.data?.path);
+          return;
+        }
+
+        reject(new Error(res.errors?.[0] || res.message || `Errore upload (HTTP ${xhr.status})`));
+      };
+
+      xhr.ontimeout = () => {
+        reject(new Error("Timeout upload: il file sta impiegando troppo tempo. Riprova con una rete piu stabile."));
+      };
+
+      xhr.onerror = () => {
         reject(new Error("Errore di rete durante l'upload"));
-      });
+      };
+
+      xhr.send(fd);
     });
   
     const handleUpload = async () => {

@@ -1,13 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import '../pages/index.css';
 
+type ApiEnvelope<T = unknown> = {
+  success: boolean;
+  message: string | null;
+  data: T | null;
+  errors: string[] | null;
+  meta: Record<string, unknown> | null;
+};
+
 type Feedback = { text: string; type: 'success' | 'error' } | null;
 
 interface RegisterProps {
   onSwitch: () => void;
+  onSuccess: () => void;
 }
 
-const Register = ({ onSwitch }: RegisterProps) => {
+const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
   const [email, setEmail]       = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm]   = useState('');
@@ -32,13 +41,16 @@ const Register = ({ onSwitch }: RegisterProps) => {
         body: JSON.stringify({ email, pass: password }),
       });
 
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Errore durante la registrazione');
+      const payload = (await response.json()) as ApiEnvelope;
+      if (!response.ok || !payload.success) {
+        throw new Error(payload.errors?.[0] || payload.message || 'Errore durante la registrazione');
+      }
 
       setMessage({ text: 'Account creato con successo! Puoi ora accedere.', type: 'success' });
       setEmail('');
       setPassword('');
       setConfirm('');
+      setTimeout(() => onSuccess(), 900)
     } catch (err: unknown) {
       setMessage({
         text: err instanceof Error ? err.message : 'Errore sconosciuto',

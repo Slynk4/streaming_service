@@ -10,11 +10,14 @@ try {
     ];
     $pdo = new PDO($dsn, $user, $password, $options);
 } catch (PDOException $e) {
+    header('Content-Type: application/json; charset=utf-8');
     http_response_code(500);
     echo json_encode([
         "success" => false,
-        "error"   => "Database connection failed",
-        "detail"  => $e->getMessage()  // ← add this to see the actual error
+        "message" => "Database connection failed",
+        "data"    => null,
+        "errors"  => [$e->getMessage()],
+        "meta"    => null
     ]);
     exit;
 }
