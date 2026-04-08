@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     
 
 require_once __DIR__ . '/connect.php';
+require_once __DIR__ . '/algoritm/feed.php';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -99,7 +100,6 @@ $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
 $path       = strtok(substr($requestUri, strlen($scriptName)), '?') ?: '/';
 $method     = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
-// Extract optional /{id}  e.g. /film.php/5 -> filmId = 5
 $filmId = null;
 if (preg_match('#^/(\d+)$#', $path, $m)) {
     $filmId = (int)$m[1];
@@ -112,31 +112,21 @@ if (preg_match('#^/(\d+)$#', $path, $m)) {
 if ($path === '/' && $method === 'GET') {
     requireAuth($pdo);
 
-    $limit  = min((int)($_GET['limit']  ?? 20), 100);
-    $offset = max((int)($_GET['offset'] ?? 0),  0);
-
     try {
         $countStmt = $pdo->query("SELECT COUNT(*) FROM film");
         $total     = (int)$countStmt->fetchColumn();
 
-        $stmt = $pdo->prepare(
-            "SELECT filmId, durataFilm, phath
-             FROM film
-             ORDER BY filmId ASC
-             LIMIT :limit OFFSET :offset"
-        );
-        $stmt->bindValue(':limit',  $limit,  PDO::PARAM_INT);
-        $stmt->bindValue(':offset', $offset, PDO::PARAM_INT);
-        $stmt->execute();
-        $films = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
+        $films     = get_films(0, 20, $pdo);
+        $watchList = get_watchlist($user['utenteId'], $pdo);
+        
         jsonResponse(200, [
             'success' => true,
             'total'   => $total,
             'limit'   => $limit,
             'offset'  => $offset,
             'count'   => count($films),
-            'data'    => $films,
+            'data'   => $films,
+            'watching'=> $watchList,
         ]);
     } catch (PDOException $e) {
         jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
@@ -177,9 +167,9 @@ if ($path === '/' && $method === 'POST') {
     $phath      = trim($body['phath'] ?? '');
 
     $errors = [];
-    if ($durataFilm === null)                                 $errors[] = 'durataFilm e obbligatorio.';
+    if ($durataFilm === null)                                $errors[] = 'durataFilm e obbligatorio.';
     elseif (!is_numeric($durataFilm) || $durataFilm <= 0)    $errors[] = 'durataFilm deve essere un numero positivo.';
-    if ($phath === '')                                        $errors[] = 'phath e obbligatorio.';
+    if ($phath === '')                                       $errors[] = 'phath e obbligatorio.';
 
     if (!empty($errors)) {
         jsonResponse(422, ['success' => false, 'message' => 'Validazione fallita.', 'errors' => $errors]);

@@ -12,6 +12,7 @@ SELECT
     utente.`utenteId`,
     utente.`userName` as nick,
     watchlist.`durataVista`,
+    film.filmName,
     film.`durataFilm`,
     film.phath
 
