@@ -85,8 +85,9 @@ html, body, #root { height: 100%; overflow: hidden; }
           inset:0;
           background:rgba(0,0,0,.72);
           opacity:0;
+          pointer-events:none;
           transition:opacity .2s;display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:8px}
-        .card:hover .card-actions{opacity:1}
+        .card:hover .card-actions{opacity:1;pointer-events:auto}
         .btn{border:none;border-radius:8px;cursor:pointer;font-family:inherit;font-weight:600;display:inline-flex;align-items:center;gap:5px;transition:all .15s}
         .btn-primary{background:#e8734a;color:#fff;padding:9px 18px;font-size:14px}
         .btn-primary:hover{background:#d4633b;transform:translateY(-1px);box-shadow:0 6px 20px rgba(232,115,74,.35)}

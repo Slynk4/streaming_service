@@ -35,6 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 
 require_once __DIR__ . '/connect.php';
+session_start();
 
 // ── Config ────────────────────────────────────────────────────────────────────
 define('TOKEN_TTL_HOURS', 24);
@@ -43,8 +44,37 @@ define('TOKEN_TTL_HOURS', 24);
 
 function jsonResponse(int $statusCode, array $body): void
 {
+    header('Content-Type: application/json; charset=utf-8');
     http_response_code($statusCode);
-    echo json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+    $success = array_key_exists('success', $body) ? (bool) $body['success'] : $statusCode < 400;
+    $message = $body['message'] ?? null;
+    $data    = $body['data'] ?? null;
+
+    $errors = null;
+    if (array_key_exists('errors', $body) && is_array($body['errors'])) {
+        $errors = $body['errors'];
+    } elseif (array_key_exists('error', $body)) {
+        $errors = [$body['error']];
+    }
+
+    $reserved = ['success', 'message', 'data', 'errors', 'error'];
+    $meta = [];
+    foreach ($body as $key => $value) {
+        if (!in_array($key, $reserved, true)) {
+            $meta[$key] = $value;
+        }
+    }
+
+    $payload = [
+        'success' => $success,
+        'message' => $message,
+        'data'    => $data,
+        'errors'  => $errors,
+        'meta'    => !empty($meta) ? $meta : null,
+    ];
+
+    echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     exit;
 }
 
@@ -202,6 +232,13 @@ if ($pathInfo === '/login' && $method === 'POST') {
             "UPDATE utente SET token = :token, token_expires = :expires WHERE utenteId = :id"
         )->execute(['token' => $token, 'expires' => $expiresAt, 'id' => $user['utenteId']]);
 
+        $_SESSION['auth'] = [
+            'utenteId'      => (int) $user['utenteId'],
+            'email'         => $user['email'],
+            'token'         => $token,
+            'token_expires' => $expiresAt,
+        ];
+
         jsonResponse(200, [
             'success' => true,
             'message' => 'Login effettuato.',
@@ -217,6 +254,48 @@ if ($pathInfo === '/login' && $method === 'POST') {
     }
 }
 
+// GET /session
+if ($pathInfo === '/session' && $method === 'GET') {
+    $sessionAuth = $_SESSION['auth'] ?? null;
+    if (!is_array($sessionAuth) || empty($sessionAuth['token'])) {
+        jsonResponse(401, ['success' => false, 'message' => 'Sessione non valida o scaduta.']);
+    }
+
+    try {
+        $stmt = $pdo->prepare(
+            "SELECT utenteId, email, token, token_expires FROM utente WHERE utenteId = :id LIMIT 1"
+        );
+        $stmt->execute(['id' => (int) $sessionAuth['utenteId']]);
+        $user = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        $token = (string) $sessionAuth['token'];
+        if (
+            !$user ||
+            empty($user['token']) ||
+            $user['token'] !== $token ||
+            ($user['token_expires'] !== null && strtotime((string) $user['token_expires']) < time())
+        ) {
+            unset($_SESSION['auth']);
+            jsonResponse(401, ['success' => false, 'message' => 'Sessione non valida o scaduta.']);
+        }
+
+        $_SESSION['auth'] = [
+            'utenteId'      => (int) $user['utenteId'],
+            'email'         => $user['email'],
+            'token'         => $user['token'],
+            'token_expires' => $user['token_expires'],
+        ];
+
+        jsonResponse(200, [
+            'success' => true,
+            'message' => 'Sessione attiva.',
+            'data'    => $_SESSION['auth'],
+        ]);
+    } catch (PDOException $e) {
+        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
+    }
+}
+
 // POST /logout
 if ($pathInfo === '/logout' && $method === 'POST') {
     $authUser = requireAuth($pdo);
@@ -225,6 +304,7 @@ if ($pathInfo === '/logout' && $method === 'POST') {
         $pdo->prepare(
             "UPDATE utente SET token = NULL, token_expires = NULL WHERE utenteId = :id"
         )->execute(['id' => $authUser['utenteId']]);
+        unset($_SESSION['auth']);
 
         jsonResponse(200, ['success' => true, 'message' => 'Logout effettuato.']);
     } catch (PDOException $e) {

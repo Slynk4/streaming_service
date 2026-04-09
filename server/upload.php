@@ -8,6 +8,9 @@
  * Protected: requires Authorization: Bearer <token>
  */
 
+ini_set('display_errors', '0');
+ini_set('html_errors', '0');
+
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -19,14 +22,43 @@ require_once __DIR__ . '/connect.php';
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function jsonResponse(int $code, array $body): void
 {
+    header('Content-Type: application/json; charset=utf-8');
     http_response_code($code);
-    echo json_encode($body, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+    $success = array_key_exists('success', $body) ? (bool) $body['success'] : $code < 400;
+    $message = $body['message'] ?? null;
+    $data    = $body['data'] ?? null;
+
+    $errors = null;
+    if (array_key_exists('errors', $body) && is_array($body['errors'])) {
+        $errors = $body['errors'];
+    } elseif (array_key_exists('error', $body)) {
+        $errors = [$body['error']];
+    }
+
+    $reserved = ['success', 'message', 'data', 'errors', 'error'];
+    $meta = [];
+    foreach ($body as $key => $value) {
+        if (!in_array($key, $reserved, true)) {
+            $meta[$key] = $value;
+        }
+    }
+
+    $payload = [
+        'success' => $success,
+        'message' => $message,
+        'data'    => $data,
+        'errors'  => $errors,
+        'meta'    => !empty($meta) ? $meta : null,
+    ];
+
+    echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     exit;
 }
 
 function getBearerToken(): string
 {
-    $headers = getallheaders();
+    $headers = function_exists('getallheaders') ? getallheaders() : [];
     
     foreach ($headers as $key => $value) {
         if (strtolower($key) === 'authorization') {
@@ -137,12 +169,25 @@ if (!is_dir(UPLOAD_DIR)) {
 $requestedName = trim($_POST["filename"] ?? "");
 if ($requestedName !== "") {
     $unique = preg_replace("/[^a-zA-Z0-9.\-_]/", "_", basename($requestedName));
-    if (!str_ends_with(strtolower($unique), "." . $ext)) $unique .= "." . $ext;
+    $expectedSuffix = "." . $ext;
+    $hasSuffix = function_exists('str_ends_with')
+        ? str_ends_with(strtolower($unique), $expectedSuffix)
+        : substr(strtolower($unique), -strlen($expectedSuffix)) === $expectedSuffix;
+    if (!$hasSuffix) $unique .= "." . $ext;
 } else {
     $base   = pathinfo($originalName, PATHINFO_FILENAME);
     $unique = strtolower(preg_replace("/[^a-z0-9\-_]/i", "_", $base)) . "_" . uniqid() . "." . $ext;
 }
 $destPath = UPLOAD_DIR . $unique;
+
+// Prevent re-upload/overwrite: one upload per film filename.
+if (file_exists($destPath)) {
+    jsonResponse(409, [
+        'success' => false,
+        'message' => 'File gia presente per questo film. Upload consentito una sola volta.',
+        'errors'  => ['File gia esistente: ' . $unique],
+    ]);
+}
 
 // ── Move file ─────────────────────────────────────────────────────────────────
 if (!move_uploaded_file($file['tmp_name'], $destPath)) {
