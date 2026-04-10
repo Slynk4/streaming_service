@@ -3,6 +3,10 @@ FROM php:8.2-apache
 RUN a2enmod headers
 RUN a2enmod rewrite
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY server/config.conf /etc/apache2/conf-available/config.conf
 
 RUN a2enconf config

@@ -7,6 +7,7 @@ import FilmCard   from "./application/films_cards";
 import FormModal  from "./application/Form_modal";
 import ViewModal  from "./application/modal";
 import UploadModal from "./application/Upload_modal";
+import StreamingPage from "./application/streaming_page";
 
 const DB_API     = "http://localhost/film.php";
 const UPLOAD_API = "http://localhost/upload.php";
@@ -26,6 +27,7 @@ export default function FilmApp({ onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [modal,   setModal]   = useState(null);
+  const [streaming, setStreaming] = useState(null);
   const [toast,   setToast]   = useState(null);
   const [search,  setSearch]  = useState("");
 
@@ -161,6 +163,28 @@ export default function FilmApp({ onLogout }) {
     }
   };
 
+  const refreshFilmStatus = useCallback(async (filmId) => {
+    try {
+      const res = await fetch(`${DB_API}/${filmId}`, { headers: authHdr() });
+      const payload = await res.json();
+      if (isUnauthorized(res.status, payload)) {
+        onLogout();
+        return null;
+      }
+      if (!res.ok || !payload?.success || !payload?.data) return null;
+
+      const updatedFilm = payload.data;
+      setFilms((prev) => prev.map((f) => (f.filmId === filmId ? { ...f, ...updatedFilm } : f)));
+      setStreaming((prev) => {
+        if (!prev || prev?.film?.filmId !== filmId) return prev;
+        return { ...prev, film: { ...prev.film, ...updatedFilm } };
+      });
+      return updatedFilm;
+    } catch {
+      return null;
+    }
+  }, [onLogout]);
+
   // ── Search filter — use #TITLE (all-caps) from iamidiotareyoutoo ──────
   const visible = films.filter(f => {
     if (!search) return true;
@@ -181,6 +205,20 @@ export default function FilmApp({ onLogout }) {
       />
 
       <main style={{ padding:24, maxWidth:1400, margin:"0 auto" }}>
+        {streaming && (
+          <StreamingPage
+            film={streaming.film}
+            imdb={streaming.imdb}
+            pathToQuery={pathToQuery}
+            onRefreshFilmStatus={refreshFilmStatus}
+            onBack={() => setStreaming(null)}
+            onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
+            onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
+          />
+        )}
+
+        {!streaming && (
+          <>
 
         {error && (
           <div style={{
@@ -239,6 +277,8 @@ export default function FilmApp({ onLogout }) {
             ))}
           </div>
         )}
+          </>
+        )}
       </main>
 
       {/* Modals */}
@@ -252,10 +292,12 @@ export default function FilmApp({ onLogout }) {
               onClose={() => setModal(null)}
               onEdit={() => setModal({ type:"form", film: { ...modal.film } })}
               onUpload={() => setModal({ type:"upload", film: modal.film })}
+              onOpenStreaming={() => {
+                setModal(null);
+                setStreaming({ film: modal.film, imdb: modal.imdb });
+              }}
               onDelete={() => deleteFilm(modal.film.filmId)}
               pathToQuery={() => pathToQuery(modal.film.phath)}
-              onWatchProgress={(seconds) => syncWatchingState(modal.film.filmId, seconds, false)}
-              onWatchEnded={(seconds) => syncWatchingState(modal.film.filmId, seconds, true)}
             />
           )}
 

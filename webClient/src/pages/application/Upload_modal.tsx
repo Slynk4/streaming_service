@@ -89,7 +89,7 @@ function UploadModal({
       try {
         await doUpload();
         setDone(true);
-        setTimeout(onDone, 1000);
+        setTimeout(onDone, 200);
       } catch (e : any) {
         setErr(e.message);
       } finally {
@@ -160,7 +160,7 @@ function UploadModal({
           {uploading && (
             <div>
               <div style={{ display:"flex", justifyContent:"space-between", marginBottom:6 }}>
-                <p style={{ fontSize:12, color:"rgba(255,255,255,.5)" }}>Caricamento in corso…</p>
+                <p style={{ fontSize:12, color:"rgba(255,255,255,.5)" }}>Upload MP4 in corso...</p>
                 <p style={{ fontSize:12, color:"#e8734a", fontWeight:700 }}>{pct}%</p>
               </div>
               <div style={{ height:6, background:"rgba(255,255,255,.08)", borderRadius:6, overflow:"hidden" }}>
@@ -179,7 +179,9 @@ function UploadModal({
           {/* Destination path */}
           <div style={{ background:"rgba(255,255,255,.03)", borderRadius:9, padding:"10px 14px" }}>
             <p className="label" style={{ marginBottom:4 }}>Destinazione sul server</p>
-            <p style={{ fontSize:12, fontFamily:"monospace", color:"#f5a623", wordBreak:"break-all" }}>/uploads/films/{film.phath}</p>
+            <p style={{ fontSize:12, fontFamily:"monospace", color:"#f5a623", wordBreak:"break-all" }}>
+              /uploads/films/{String(film?.phath || "").replace(/\.[^/.]+$/, "")}/{film.phath}
+            </p>
           </div>
         </div>
   

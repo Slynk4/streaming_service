@@ -98,6 +98,62 @@ function requireAuth(PDO $pdo): array
     return ['utenteId' => (int)$user['utenteId'], 'email' => $user['email']];
 }
 
+function buildHlsFilename(string $fileName): string
+{
+    $replaced = preg_replace('/\.[^\.\/\\\\]+$/', '.m3u8', $fileName);
+    if (!is_string($replaced) || $replaced === $fileName) {
+        return $fileName . '.m3u8';
+    }
+    return $replaced;
+}
+
+function buildFilmDirName(string $fileName): string
+{
+    $base = pathinfo($fileName, PATHINFO_FILENAME);
+    $sanitized = preg_replace('/[^a-zA-Z0-9\-_]/', '_', (string) $base);
+    return $sanitized !== '' ? $sanitized : 'film';
+}
+
+function startHlsTranscodeInBackground(string $inputPath, string $playlistPath, string $segmentPatternPath): array
+{
+    $ffmpegBin = trim((string) shell_exec('command -v ffmpeg 2>/dev/null'));
+    if ($ffmpegBin === '') {
+        return [false, 'ffmpeg non trovato nel container/server.'];
+    }
+
+    $ffmpegCommand = implode(' ', [
+        escapeshellarg($ffmpegBin),
+        '-y',
+        '-i', escapeshellarg($inputPath),
+        '-c:v', 'libx264',
+        '-preset', 'superfast',
+        '-crf', '23',
+        '-g', '48',
+        '-keyint_min', '48',
+        '-sc_threshold', '0',
+        '-c:a', 'aac',
+        '-b:a', '128k',
+        '-movflags', '+faststart',
+        '-f', 'hls',
+        '-hls_time', '4',
+        '-hls_list_size', '0',
+        '-hls_playlist_type', 'vod',
+        '-hls_segment_filename', escapeshellarg($segmentPatternPath),
+        escapeshellarg($playlistPath)
+    ]);
+    $logPath = dirname($playlistPath) . '/hls_transcode.log';
+    $command = 'nohup sh -c ' . escapeshellarg($ffmpegCommand) . ' > ' . escapeshellarg($logPath) . ' 2>&1 &';
+
+    $output = [];
+    $exitCode = 0;
+    exec($command, $output, $exitCode);
+    if ($exitCode !== 0) {
+        return [false, 'Impossibile avviare la conversione HLS in background.'];
+    }
+
+    return [true, null];
+}
+
 // ── Config ────────────────────────────────────────────────────────────────────
 define('UPLOAD_DIR',  __DIR__ . '/uploads/films/');
 define('UPLOAD_URL',  '/uploads/films/');
@@ -168,7 +224,11 @@ if (!is_dir(UPLOAD_DIR)) {
 // Use filename sent by frontend (matches phath in DB), or sanitise the original.
 $requestedName = trim($_POST["filename"] ?? "");
 if ($requestedName !== "") {
-    $unique = preg_replace("/[^a-zA-Z0-9.\-_]/", "_", basename($requestedName));
+    $unique = basename($requestedName);
+    $unique = preg_replace('/[\x00-\x1F\x7F]/u', '', $unique);
+    if (!is_string($unique) || trim($unique) === '' || $unique === '.' || $unique === '..') {
+        jsonResponse(422, ['success' => false, 'message' => 'Nome file non valido.']);
+    }
     $expectedSuffix = "." . $ext;
     $hasSuffix = function_exists('str_ends_with')
         ? str_ends_with(strtolower($unique), $expectedSuffix)
@@ -179,6 +239,14 @@ if ($requestedName !== "") {
     $unique = strtolower(preg_replace("/[^a-z0-9\-_]/i", "_", $base)) . "_" . uniqid() . "." . $ext;
 }
 $destPath = UPLOAD_DIR . $unique;
+$filmDirName = buildFilmDirName($unique);
+$filmDirPath = UPLOAD_DIR . $filmDirName . '/';
+$publicFilmDir = UPLOAD_URL . rawurlencode($filmDirName) . '/';
+
+if (!is_dir($filmDirPath) && !mkdir($filmDirPath, 0755, true)) {
+    jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella del film.']);
+}
+$destPath = $filmDirPath . $unique;
 
 // Prevent re-upload/overwrite: one upload per film filename.
 if (file_exists($destPath)) {
@@ -194,14 +262,34 @@ if (!move_uploaded_file($file['tmp_name'], $destPath)) {
     jsonResponse(500, ['success' => false, 'message' => 'Errore durante il salvataggio del file.']);
 }
 
+// ── Queue HLS generation (.m3u8 + .ts) in background ─────────────────────────
+$hlsFilename = buildHlsFilename($unique);
+$hlsPlaylistPath = $filmDirPath . $hlsFilename;
+$segmentBase = pathinfo($hlsFilename, PATHINFO_FILENAME) . '_%03d.ts';
+$hlsSegmentPatternPath = $filmDirPath . $segmentBase;
+
+[$hlsOk, $hlsError] = startHlsTranscodeInBackground($destPath, $hlsPlaylistPath, $hlsSegmentPatternPath);
+if (!$hlsOk) {
+    jsonResponse(503, [
+        'success' => false,
+        'message' => 'File caricato, ma la conversione HLS non e stata avviata.',
+        'errors'  => [$hlsError],
+    ]);
+}
+
 // ── Success ───────────────────────────────────────────────────────────────────
-jsonResponse(201, [
+jsonResponse(202, [
     'success'       => true,
-    'message'       => 'File caricato con successo.',
+    'message'       => 'File MP4 caricato. Conversione HLS avviata in background.',
     'data'          => [
         'filename'      => $unique,
         'original_name' => $originalName,
-        'path'          => UPLOAD_URL . $unique,
+        'film_dir'      => $filmDirName,
+        'path'          => $publicFilmDir . rawurlencode($unique),
+        'hls_filename'  => $hlsFilename,
+        'hls_path'      => $publicFilmDir . rawurlencode($hlsFilename),
+        'hls_uploaded'  => false,
+        'hls_status'    => 'processing',
         'size_bytes'    => $file['size'],
         'mime_type'     => $mimeType,
     ],

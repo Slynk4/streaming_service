@@ -1,25 +1,21 @@
-import { useRef } from "react";
-
 function ViewModal({ 
         film, 
         imdb, 
         onClose, 
         onEdit, 
         onUpload,
+        onOpenStreaming,
         onDelete,
         pathToQuery,
-        onWatchProgress,
-        onWatchEnded
     } : {
         film : any,
         imdb : any,
         onClose : any,
         onEdit : any,
         onUpload : any,
+        onOpenStreaming : any,
         onDelete : any,
         pathToQuery : any,
-        onWatchProgress : (seconds: number) => void,
-        onWatchEnded : (seconds: number) => void
     }) {
     // iamidiotareyoutoo.com uses ALL_CAPS keys: #TITLE, #YEAR, #IMG_POSTER, #ACTORS, #AKA, #RANK
     const title  = imdb?.["#TITLE"]  ?? pathToQuery(film.phath);
@@ -28,9 +24,7 @@ function ViewModal({
     const actors = imdb?.["#ACTORS"] ?? null;
     const aka    = imdb?.["#AKA"]    ?? null;
     const rank   = imdb?.["#RANK"]   ?? null;
-    const videoUrl = `http://localhost/uploads/films/${encodeURIComponent(film.phath || "")}`;
     const locked = !!film.uploaded;
-    const lastSentRef = useRef(0);
   
     return (
       <div className="modal" style={{ maxWidth:600, maxHeight:"90vh", overflowY:"auto" }}>
@@ -70,30 +64,9 @@ function ViewModal({
               <p className="label">File</p>
               <p style={{ fontSize:12, fontFamily:"monospace", color:"#f5a623", wordBreak:"break-all" }}>{film.phath}</p>
             </div>
-            {film.phath && (
-              <div style={{ marginBottom:8 }}>
-                <p className="label" style={{ marginBottom:6 }}>Video</p>
-                <video
-                  controls
-                  preload="metadata"
-                  style={{ width:"100%", borderRadius:10, background:"rgba(0,0,0,.4)" }}
-                  src={videoUrl}
-                  onTimeUpdate={(e) => {
-                    const current = Math.floor(e.currentTarget.currentTime || 0);
-                    if (current - lastSentRef.current >= 5) {
-                      lastSentRef.current = current;
-                      onWatchProgress(current);
-                    }
-                  }}
-                  onEnded={(e) => {
-                    const current = Math.floor(e.currentTarget.currentTime || 0);
-                    onWatchEnded(current);
-                  }}
-                >
-                  Il browser non supporta il tag video.
-                </video>
-              </div>
-            )}
+            <div style={{ marginBottom:8 }}>
+              <button className="btn btn-primary" onClick={onOpenStreaming}>▶ Guarda in streaming</button>
+            </div>
           </div>
         </div>
         <div style={{ display:"flex", gap:10, padding:"14px 24px", borderTop:"1px solid rgba(255,255,255,.06)" }}>
