@@ -24,6 +24,7 @@ function ViewModal({
     const actors = imdb?.["#ACTORS"] ?? null;
     const aka    = imdb?.["#AKA"]    ?? null;
     const rank   = imdb?.["#RANK"]   ?? null;
+    const genre  = film?.genere ?? "—";
     const locked = !!film.uploaded;
   
     return (
@@ -47,7 +48,7 @@ function ViewModal({
               <p style={{ fontSize:12, color:"rgba(255,255,255,.35)", fontStyle:"italic", marginBottom:14 }}>{aka}</p>
             )}
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:16 }}>
-              {[["Anno", year], ["Durata", `${film.durataFilm} min`], ["Rank", rank ? `#${rank}` : "—"], ["Watchlist", film.watchlist ? "Si" : "No"]].map(([l, v]) => (
+              {[["Anno", year], ["Durata", `${film.durataFilm} min`], ["Genere", genre], ["Rank", rank ? `#${rank}` : "—"], ["Watchlist", film.watchlist ? "Si" : "No"]].map(([l, v]) => (
                 <div key={l} className="meta-box">
                   <p className="label">{l}</p>
                   <p style={{ fontSize:13, fontWeight:600, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{v}</p>

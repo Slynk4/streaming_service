@@ -218,6 +218,10 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
     $film['hlsUrl'] = $hlsPath !== null ? ($baseUrl . $hlsPath) : null;
     $film['watchlist'] = ((int) ($film['watchlist'] ?? 0)) === 1;
     $film['durataVista'] = (float) ($film['durataVista'] ?? 0);
+    $film['genere'] = isset($film['genere']) && trim((string)$film['genere']) !== '' ? (string)$film['genere'] : null;
+    $film['generi'] = $film['genere'] !== null
+        ? array_values(array_filter(array_map('trim', explode(',', (string)$film['genere'])), static fn($g) => $g !== ''))
+        : [];
 
     return $film;
 }
@@ -238,6 +242,55 @@ function deleteDirRecursive(string $dir): bool
         }
     }
     return @rmdir($dir);
+}
+
+function normalizeGenresPayload(array $body): array
+{
+    if (array_key_exists('generi', $body) && is_array($body['generi'])) {
+        return array_values(array_unique(array_filter(array_map(
+            static fn($g) => trim((string)$g),
+            $body['generi']
+        ), static fn($g) => $g !== '')));
+    }
+
+    if (array_key_exists('genere', $body)) {
+        $single = trim((string)$body['genere']);
+        return $single !== '' ? [$single] : [];
+    }
+
+    return [];
+}
+
+function syncFilmGenres(PDO $pdo, int $filmId, array $genres): void
+{
+    $normalizedGenres = array_values(array_unique(array_filter(array_map(
+        static fn($g) => trim((string)$g),
+        $genres
+    ), static fn($g) => $g !== '')));
+
+    $pdo->prepare("DELETE FROM categorie WHERE filmId = :filmId")
+        ->execute(['filmId' => $filmId]);
+
+    if (empty($normalizedGenres)) return;
+
+    $selectGenre = $pdo->prepare("SELECT genereId FROM genere WHERE LOWER(genere) = LOWER(:genere) LIMIT 1");
+    $insertGenre = $pdo->prepare("INSERT INTO genere (genere) VALUES (:genere)");
+    $insertCategory = $pdo->prepare("INSERT INTO categorie (filmId, genereId) VALUES (:filmId, :genereId)");
+
+    foreach ($normalizedGenres as $genre) {
+        $selectGenre->execute(['genere' => $genre]);
+        $genreId = $selectGenre->fetchColumn();
+        if (!$genreId) {
+            $insertGenre->execute(['genere' => $genre]);
+            $genreId = (int) $pdo->lastInsertId();
+        } else {
+            $genreId = (int) $genreId;
+        }
+        $insertCategory->execute([
+            'filmId' => $filmId,
+            'genereId' => $genreId,
+        ]);
+    }
 }
 
 // ── Router ────────────────────────────────────────────────────────────────────
@@ -273,11 +326,17 @@ if ($path === '/' && $method === 'GET') {
                 f.durataFilm,
                 f.phath,
                 IF(w.filmId IS NULL, 0, 1) AS watchlist,
-                COALESCE(w.durataVista, 0) AS durataVista
+                COALESCE(w.durataVista, 0) AS durataVista,
+                GROUP_CONCAT(DISTINCT g.genere ORDER BY g.genere SEPARATOR ', ') AS genere
              FROM film f
              LEFT JOIN watchlist w
                ON w.filmId = f.filmId
               AND w.utenteId = :utenteId
+             LEFT JOIN categorie c
+               ON c.filmId = f.filmId
+             LEFT JOIN genere g
+               ON g.genereId = c.genereId
+             GROUP BY f.filmId, f.durataFilm, f.phath, watchlist, durataVista
              ORDER BY f.filmId ASC
              LIMIT :limit OFFSET :offset"
         );
@@ -319,12 +378,18 @@ if ($path === '/id' && $method === 'GET') {
                 f.durataFilm,
                 f.phath,
                 IF(w.filmId IS NULL, 0, 1) AS watchlist,
-                COALESCE(w.durataVista, 0) AS durataVista
+                COALESCE(w.durataVista, 0) AS durataVista,
+                GROUP_CONCAT(DISTINCT g.genere ORDER BY g.genere SEPARATOR ', ') AS genere
              FROM film f
              LEFT JOIN watchlist w
                ON w.filmId = f.filmId
               AND w.utenteId = :utenteId
+             LEFT JOIN categorie c
+               ON c.filmId = f.filmId
+             LEFT JOIN genere g
+               ON g.genereId = c.genereId
              WHERE f.filmId = :id
+             GROUP BY f.filmId, f.durataFilm, f.phath, watchlist, durataVista
              LIMIT 1"
         );
         $stmt->execute(['id' => $filmId, 'utenteId' => $authUser['utenteId']]);
@@ -353,6 +418,7 @@ if ($path === '/' && $method === 'POST') {
     $watchlistRaw = $body['watchlist'] ?? false;
     $watchlist = filter_var($watchlistRaw, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
     $durataVista = $body['durataVista'] ?? 0;
+    $generi = normalizeGenresPayload($body);
 
     $errors = [];
     if ($durataFilm === null)                                 $errors[] = 'durataFilm e obbligatorio.';
@@ -360,6 +426,9 @@ if ($path === '/' && $method === 'POST') {
     if ($phath === '')                                        $errors[] = 'phath e obbligatorio.';
     if ($watchlist === null)                                  $errors[] = 'watchlist deve essere true o false.';
     if (!is_numeric($durataVista) || $durataVista < 0)        $errors[] = 'durataVista deve essere un numero >= 0.';
+    foreach ($generi as $g) {
+        if (strlen($g) > 20) $errors[] = 'Ogni genere puo avere massimo 20 caratteri.';
+    }
 
     if (!empty($errors)) {
         jsonResponse(422, ['success' => false, 'message' => 'Validazione fallita.', 'errors' => $errors]);
@@ -375,6 +444,7 @@ if ($path === '/' && $method === 'POST') {
         ]);
 
         $newId = (int)$pdo->lastInsertId();
+        syncFilmGenres($pdo, $newId, $generi);
         if ($watchlist) {
             $pdo->prepare(
                 "INSERT INTO watchlist (utenteId, filmId, durataVista) VALUES (:utenteId, :filmId, :durataVista)"
@@ -404,6 +474,8 @@ if ($path === '/' && $method === 'POST') {
                 'hlsUrl'     => buildPublicBaseUrl() . '/uploads/films/' . rawurlencode(buildFilmDirName(basename($phath))) . '/' . rawurlencode(buildHlsFilename(basename($phath))),
                 'watchlist'  => (bool) $watchlist,
                 'durataVista'=> (float) $durataVista,
+                'genere'     => !empty($generi) ? implode(', ', $generi) : null,
+                'generi'     => $generi,
             ],
         ]);
     } catch (PDOException $e) {
@@ -426,6 +498,8 @@ if ($path === '/id' && $method === 'PUT') {
         : null;
     $durataVistaProvided = array_key_exists('durataVista', $body);
     $durataVista = $durataVistaProvided ? $body['durataVista'] : 0;
+    $genreProvided = array_key_exists('genere', $body) || array_key_exists('generi', $body);
+    $generi = $genreProvided ? normalizeGenresPayload($body) : [];
 
     if (array_key_exists('durataFilm', $body)) {
         if (!is_numeric($body['durataFilm']) || $body['durataFilm'] <= 0) {
@@ -449,9 +523,16 @@ if ($path === '/id' && $method === 'PUT') {
     if ($durataVistaProvided && (!is_numeric($durataVista) || $durataVista < 0)) {
         jsonResponse(422, ['success' => false, 'message' => 'durataVista deve essere un numero >= 0.']);
     }
+    if ($genreProvided) {
+        foreach ($generi as $g) {
+            if (strlen($g) > 20) {
+                jsonResponse(422, ['success' => false, 'message' => 'Ogni genere puo avere massimo 20 caratteri.']);
+            }
+        }
+    }
 
-    if (empty($set) && !$watchlistProvided && !$durataVistaProvided) {
-        jsonResponse(400, ['success' => false, 'message' => 'Nessun campo da aggiornare. Campi validi: durataFilm, phath, watchlist, durataVista']);
+    if (empty($set) && !$watchlistProvided && !$durataVistaProvided && !$genreProvided) {
+        jsonResponse(400, ['success' => false, 'message' => 'Nessun campo da aggiornare. Campi validi: durataFilm, phath, watchlist, durataVista, genere']);
     }
 
     try {
@@ -464,6 +545,9 @@ if ($path === '/id' && $method === 'PUT') {
         if (!empty($set)) {
             $pdo->prepare("UPDATE film SET " . implode(', ', $set) . " WHERE filmId = :id")
                 ->execute($params);
+        }
+        if ($genreProvided) {
+            syncFilmGenres($pdo, $filmId, $generi);
         }
 
         if ($watchlistProvided || $durataVistaProvided) {
@@ -513,6 +597,7 @@ if ($path === '/id' && $method === 'DELETE') {
         $pdo->beginTransaction();
         // Remove dependent rows first to satisfy FK constraints.
         $pdo->prepare("DELETE FROM watchlist WHERE filmId = :id")->execute(['id' => $filmId]);
+        $pdo->prepare("DELETE FROM categorie WHERE filmId = :id")->execute(['id' => $filmId]);
         $pdo->prepare("DELETE FROM film WHERE filmId = :id")->execute(['id' => $filmId]);
         $pdo->commit();
 

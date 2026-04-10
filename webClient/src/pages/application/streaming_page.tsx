@@ -25,6 +25,7 @@ function StreamingPage({
   const actors = imdb?.["#ACTORS"] ?? null;
   const aka = imdb?.["#AKA"] ?? null;
   const imdbId = imdb?.["#IMDB_ID"] ?? null;
+  const genre = film?.genere ?? null;
   const durationMinutes = Number(film?.durataFilm || 0);
   const watchedSeconds = Number(film?.durataVista || 0);
   const watchedMinutes = Math.floor(watchedSeconds / 60);
@@ -287,6 +288,11 @@ function StreamingPage({
               <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(74,222,128,.14)", color: "#86efac" }}>
                 Visto: {watchProgress}%
               </span>
+              {genre && (
+                <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(245,166,35,.16)", color: "#f5c36b" }}>
+                  Genere: {genre}
+                </span>
+              )}
               {imdbId && (
                 <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(255,255,255,.08)", color: "rgba(255,255,255,.75)" }}>
                   IMDb: {imdbId}
