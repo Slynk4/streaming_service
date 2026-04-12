@@ -28,7 +28,7 @@ const Login = (
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost/login.php/login', {
+      const response = await fetch('http://streamingapi.slynk.org/login.php/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',

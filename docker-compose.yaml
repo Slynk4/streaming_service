@@ -6,6 +6,8 @@ services:
       - ./server:/var/www/html
     ports:
       - "80:80"
+    env_file:
+      - .env
     depends_on:
       - db
 
@@ -15,10 +17,10 @@ services:
       - ./server/dataBase:/docker-entrypoint-initdb.d/
       - db:/var/lib/mysql
     environment:
-      MYSQL_ROOT_PASSWORD: slynk
-      MYSQL_DATABASE: db
-      MYSQL_USER: user
-      MYSQL_PASSWORD: password
+      MYSQL_ROOT_PASSWORD: "${dbrootpass}"
+      MYSQL_DATABASE: "${db}"
+      MYSQL_USER: "${dbuser}"
+      MYSQL_PASSWORD: "${dbpassword}"
 
   phpmyadmin:
     image: phpmyadmin

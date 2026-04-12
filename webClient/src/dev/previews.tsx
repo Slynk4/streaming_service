@@ -1,7 +1,7 @@
 import {ComponentPreview, Previews} from "@react-buddy/ide-toolbox";
 import {PaletteTree} from "./palette";
 import FormModal from "../pages/application/Form_modal.tsx";
-import UploadModal from "../pages/application/Upload_modal.tsx";
+import UploadModal from "../pages/application/upload-modal/Upload_modal.tsx";
 
 const ComponentPreviews = () => {
     return (
