@@ -9,8 +9,8 @@ import ViewModal  from "./application/modal";
 import UploadModal from "./application/upload-modal/Upload_modal";
 import StreamingPage from "./application/streaming_page";
 
-const DB_API     = "http://streamingapi.slynk.org/film.php";
-const UPLOAD_API = "http://streamingapi.slynk.org/upload.php";
+const DB_API     = "https://streamingapi.slynk.org/film.php";
+const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
 const IMDB_API   = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
 const getToken   = () => localStorage.getItem("token") || "";
 const authHdr    = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
