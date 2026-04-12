@@ -41,7 +41,7 @@ const App = () => {
   const logout = async () => {
     const token = localStorage.getItem('token') || '';
     try {
-      await fetch('http://localhost/login.php/logout', {
+      await fetch('http://streamingapi.slynk.org/login.php/logout', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: 'include',
@@ -58,7 +58,7 @@ const App = () => {
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const response = await fetch('http://localhost/login.php/session', {
+        const response = await fetch('http://streamingapi.slynk.org/login.php/session', {
           method: 'GET',
           credentials: 'include',
         });
