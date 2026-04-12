@@ -4,10 +4,8 @@ services:
     build: .
     volumes:
       - ./server:/var/www/html
-      - /etc/letsencrypt:/etc/letsencrypt:ro
     ports:
       - "80:80"
-      - "443:443"
     env_file:
       - .env
     depends_on:
