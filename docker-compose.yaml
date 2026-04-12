@@ -10,11 +10,7 @@ services:
       - .env
     depends_on:
       - db
-    command: >
-      sh -c "mkdir -p /var/www/html/uploads/films
-             && chown -R www-data:www-data /var/www/html/uploads
-             && chmod -R 775 /var/www/html/uploads
-             && apache2-foreground"
+    command: bash -c "mkdir -p /var/www/html/uploads/films && chown -R www-data:www-data /var/www/html/uploads && chmod -R 775 /var/www/html/uploads && apache2-foreground"
 
   db:
     image: mysql:8.4
