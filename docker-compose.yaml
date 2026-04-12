@@ -10,7 +10,7 @@ services:
       - .env
     depends_on:
       - db
-    entrypoint: >
+    command: >
       sh -c "mkdir -p /var/www/html/uploads/films
              && chown -R www-data:www-data /var/www/html/uploads
              && chmod -R 775 /var/www/html/uploads
