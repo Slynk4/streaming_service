@@ -155,7 +155,7 @@ $method     = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 // PUBLIC ROUTES
 // ════════════════════════════════════════════════════════════════════════
 
-// GET / — list users (REMOVE IN PRODUCTION)
+// GET / — list users
 if ($pathInfo === '/' && $method === 'GET') {
     try {
         $stmt  = $pdo->query("SELECT utenteId, email FROM utente ORDER BY utenteId ASC");

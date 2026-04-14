@@ -266,7 +266,7 @@ export default function FilmApp({ onLogout }) {
         onLogout={onLogout}
       />
 
-      <main style={{ padding:24, maxWidth:1400, margin:"0 auto" }}>
+      <main style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
         {streaming && (
           <StreamingPage
             film={streaming.film}
