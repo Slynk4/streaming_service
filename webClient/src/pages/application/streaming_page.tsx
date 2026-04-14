@@ -247,7 +247,7 @@ function StreamingPage({
   }, [mp4Url, resumeSeconds, streamUrl, useMp4Fallback]);
 
   return (
-    <div style={{ maxWidth: 1200, margin: "0 auto", padding: "24px" }}>
+    <div style={{ maxWidth: 1000, margin: "0 auto", padding: "24px" }}>
       <div style={{
         display: "flex",
         justifyContent: "space-between",

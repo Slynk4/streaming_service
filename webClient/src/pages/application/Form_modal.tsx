@@ -44,12 +44,14 @@ function FormModal({
         .split(",")
         .map((g: string) => g.trim())
         .filter(Boolean);
+
   const [form,        setForm]        = useState({
     durataFilm: film.durataFilm ?? "",
     phath: film.phath ?? "",
     generi: parsedExistingGenres,
     watchlist: !!film.watchlist
   });
+
   const [imdbResults, setImdbResults] = useState([]);
   const [imdbLoading, setImdbLoading] = useState(false);
   const [genreInput, setGenreInput] = useState("");
@@ -58,15 +60,18 @@ function FormModal({
   const genreDatalistId = "genre-options-list";
 
   useEffect(() => {
+
     clearTimeout(debounce.current);
     const q = pathToQuery(form.phath);
+
     if (!q) { setImdbResults([]); return; }
+
     debounce.current = setTimeout(async () => {
       setImdbLoading(true);
       try {
         const res  = await fetch(IMDB_API(q));
         const data = await res.json();
-        setImdbResults(Array.isArray(data?.description) ? data.description.slice(0, 6) : []);
+        setImdbResults(Array.isArray(data?.description) ? data.description.slice(0, 4) : []);
       } catch { setImdbResults([]); }
       finally  { setImdbLoading(false); }
     }, 700);
