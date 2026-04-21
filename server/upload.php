@@ -200,7 +200,7 @@ function reassembleChunks(string $tempDir, string $filename, int $totalChunks, s
 // ── Config ────────────────────────────────────────────────────────────────────
 
 define('UPLOAD_DIR',   '/mnt/smb_share/uploads/films/');
-define('TEMP_DIR',     __DIR__ . '/uploads/tmp/');
+define('TEMP_DIR',     '/mnt/smb_share/uploads/tmp/');
 define('UPLOAD_URL',   '/mnt/smb_share/uploads/films/');
 define('MAX_TOTAL',    1024 * 1024 * 1024 * 10); // 10 GB assembled
 define('ALLOWED_EXT',  ['mp4', 'mkv', 'avi', 'mov', 'webm']);
