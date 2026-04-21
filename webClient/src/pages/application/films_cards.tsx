@@ -24,6 +24,7 @@ function FilmCard({
     const title  = imdb?.["#TITLE"] ?? pathToQuery(film.phath);
     const year   = imdb?.["#YEAR"]  ?? null;
     const poster = imdb?.["#IMG_POSTER"] ?? imdb?.["#IMG"] ?? null;
+    const genre  = film?.genere ?? null;
     const locked = !!film.uploaded;
 
     return (
@@ -84,6 +85,7 @@ function FilmCard({
             {title || "—"}
           </p>
           <p style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>{year ?? "—"}</p>
+          <p style={{ fontSize:11, color:"rgba(245,195,107,.9)", marginTop:2 }}>{genre || "Genere non impostato"}</p>
         </div>
       </div>
     );

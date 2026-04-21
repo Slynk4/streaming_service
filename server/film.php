@@ -22,13 +22,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
-    
 
 require_once __DIR__ . '/connect.php';
+<<<<<<< HEAD
 require_once __DIR__ . '/algoritm/feed.php';
+=======
+require_once __DIR__ . '/film/helpers.php';
+require_once __DIR__ . '/film/auth.php';
+require_once __DIR__ . '/film/streaming.php';
+require_once __DIR__ . '/film/genres.php';
+require_once __DIR__ . '/film/routes.php';
+>>>>>>> a6604f9b18024e3551a30a80db86b020088dd233
 
-// ── Helpers ───────────────────────────────────────────────────────────────────
+[$path, $method, $filmId] = parseFilmRoute();
 
+<<<<<<< HEAD
 function jsonResponse(int $code, array $body): void
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -185,50 +193,18 @@ if ($path === '/' && $method === 'GET') {
     } catch (PDOException $e) {
         jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
     }
+=======
+if ($path === '/' && $method === 'GET') {
+    handleListFilms($pdo);
+>>>>>>> a6604f9b18024e3551a30a80db86b020088dd233
 }
 
-// ════════════════════════════════════════════════════════════════════════
-// GET /{id}  ->  single film
-// ════════════════════════════════════════════════════════════════════════
-if ($path === '/id' && $method === 'GET') {
-    $authUser = requireAuth($pdo);
-
-    try {
-        $stmt = $pdo->prepare(
-            "SELECT
-                f.filmId,
-                f.durataFilm,
-                f.phath,
-                IF(w.filmId IS NULL, 0, 1) AS watchlist,
-                COALESCE(w.durataVista, 0) AS durataVista
-             FROM film f
-             LEFT JOIN watchlist w
-               ON w.filmId = f.filmId
-              AND w.utenteId = :utenteId
-             WHERE f.filmId = :id
-             LIMIT 1"
-        );
-        $stmt->execute(['id' => $filmId, 'utenteId' => $authUser['utenteId']]);
-        $film = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$film) {
-            jsonResponse(404, ['success' => false, 'message' => "Film con ID $filmId non trovato."]);
-        }
-        $name = isset($film['phath']) ? basename((string) $film['phath']) : '';
-        $film['uploaded'] = ($name !== '') && file_exists(__DIR__ . '/uploads/films/' . $name);
-        $film['watchlist'] = ((int) ($film['watchlist'] ?? 0)) === 1;
-        $film['durataVista'] = (float) ($film['durataVista'] ?? 0);
-
-        jsonResponse(200, ['success' => true, 'data' => $film]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
+if ($path === '/id' && $method === 'GET' && $filmId !== null) {
+    handleGetFilm($pdo, $filmId);
 }
 
-// ════════════════════════════════════════════════════════════════════════
-// POST /  ->  create a new film
-// ════════════════════════════════════════════════════════════════════════
 if ($path === '/' && $method === 'POST') {
+<<<<<<< HEAD
     $authUser = requireAuth($pdo);
 
     $body       = getJsonBody();
@@ -283,128 +259,21 @@ if ($path === '/' && $method === 'POST') {
     } catch (PDOException $e) {
         jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
     }
+=======
+    handleCreateFilm($pdo);
+>>>>>>> a6604f9b18024e3551a30a80db86b020088dd233
 }
 
-// ════════════════════════════════════════════════════════════════════════
-// PUT /{id}  ->  update a film
-// ════════════════════════════════════════════════════════════════════════
-if ($path === '/id' && $method === 'PUT') {
-    $authUser = requireAuth($pdo);
-
-    $body   = getJsonBody();
-    $set    = [];
-    $params = ['id' => $filmId];
-    $watchlistProvided = array_key_exists('watchlist', $body);
-    $watchlist = $watchlistProvided
-        ? filter_var($body['watchlist'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
-        : null;
-    $durataVistaProvided = array_key_exists('durataVista', $body);
-    $durataVista = $durataVistaProvided ? $body['durataVista'] : 0;
-
-    if (array_key_exists('durataFilm', $body)) {
-        if (!is_numeric($body['durataFilm']) || $body['durataFilm'] <= 0) {
-            jsonResponse(422, ['success' => false, 'message' => 'durataFilm deve essere un numero positivo.']);
-        }
-        $set[]                = 'durataFilm = :durataFilm';
-        $params['durataFilm'] = (float)$body['durataFilm'];
-    }
-
-    if (array_key_exists('phath', $body)) {
-        if (trim($body['phath']) === '') {
-            jsonResponse(422, ['success' => false, 'message' => 'phath non puo essere vuoto.']);
-        }
-        $set[]           = 'phath = :phath';
-        $params['phath'] = trim($body['phath']);
-    }
-
-    if ($watchlistProvided && $watchlist === null) {
-        jsonResponse(422, ['success' => false, 'message' => 'watchlist deve essere true o false.']);
-    }
-    if ($durataVistaProvided && (!is_numeric($durataVista) || $durataVista < 0)) {
-        jsonResponse(422, ['success' => false, 'message' => 'durataVista deve essere un numero >= 0.']);
-    }
-
-    if (empty($set) && !$watchlistProvided && !$durataVistaProvided) {
-        jsonResponse(400, ['success' => false, 'message' => 'Nessun campo da aggiornare. Campi validi: durataFilm, phath, watchlist, durataVista']);
-    }
-
-    try {
-        $check = $pdo->prepare("SELECT COUNT(*) FROM film WHERE filmId = :id");
-        $check->execute(['id' => $filmId]);
-        if ((int)$check->fetchColumn() === 0) {
-            jsonResponse(404, ['success' => false, 'message' => "Film con ID $filmId non trovato."]);
-        }
-
-        if (!empty($set)) {
-            $pdo->prepare("UPDATE film SET " . implode(', ', $set) . " WHERE filmId = :id")
-                ->execute($params);
-        }
-
-        if ($watchlistProvided || $durataVistaProvided) {
-            $requestedWatchlist = $watchlistProvided ? (bool) $watchlist : true;
-            if (!$requestedWatchlist) {
-                $pdo->prepare("DELETE FROM watchlist WHERE utenteId = :utenteId AND filmId = :filmId")
-                    ->execute(['utenteId' => $authUser['utenteId'], 'filmId' => $filmId]);
-            } else {
-                $vistaValue = (float) ($durataVistaProvided ? $durataVista : 0);
-                $pdo->prepare(
-                    "INSERT INTO watchlist (utenteId, filmId, durataVista)
-                     VALUES (:utenteId, :filmId, :durataVista)
-                     ON DUPLICATE KEY UPDATE durataVista = VALUES(durataVista)"
-                )->execute([
-                    'utenteId' => $authUser['utenteId'],
-                    'filmId' => $filmId,
-                    'durataVista' => $vistaValue,
-                ]);
-            }
-        }
-
-        jsonResponse(200, ['success' => true, 'message' => "Film $filmId aggiornato con successo."]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
+if ($path === '/id' && $method === 'PUT' && $filmId !== null) {
+    handleUpdateFilm($pdo, $filmId);
 }
 
-// ════════════════════════════════════════════════════════════════════════
-// DELETE /{id}  ->  delete a film
-// ════════════════════════════════════════════════════════════════════════
-if ($path === '/id' && $method === 'DELETE') {
-    requireAuth($pdo);
-
-    try {
-        $check = $pdo->prepare("SELECT COUNT(*) FROM film WHERE filmId = :id");
-        $check->execute(['id' => $filmId]);
-        if ((int)$check->fetchColumn() === 0) {
-            jsonResponse(404, ['success' => false, 'message' => "Film con ID $filmId non trovato."]);
-        }
-
-        $pdo->prepare("DELETE FROM film WHERE filmId = :id")->execute(['id' => $filmId]);
-
-        jsonResponse(200, ['success' => true, 'message' => "Film $filmId eliminato con successo."]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
+if ($path === '/id' && $method === 'DELETE' && $filmId !== null) {
+    handleDeleteFilm($pdo, $filmId);
 }
 
 if ($path === '/debug' && $method === 'GET') {
-    jsonResponse(200, [
-        'SERVER'       => $_SERVER,
-        'HTTP_AUTH'    => $_SERVER['HTTP_AUTHORIZATION']        ?? 'NOT SET',
-        'REDIRECT_AUTH'=> $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? 'NOT SET',
-        'ALL_HEADERS'  => getallheaders(),
-    ]);
+    handleDebugRoute();
 }
 
-// ── 404 ───────────────────────────────────────────────────────────────────────
-jsonResponse(404, [
-    'success' => false,
-    'message' => 'Route non trovata.',
-    'routes'  => [
-        'GET    /film.php        -> lista film  (?limit=&offset=)',
-        'GET    /film.php/{id}   -> singolo film',
-        'POST   /film.php        -> aggiungi film',
-        'PUT    /film.php/{id}   -> modifica film',
-        'DELETE /film.php/{id}   -> elimina film',
-    ],
-    'note' => 'Tutte le route richiedono: Authorization: Bearer <token>',
-]);
+handleFilmRouteNotFound();

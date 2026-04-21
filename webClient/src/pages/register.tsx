@@ -35,7 +35,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
     setLoading(true);
 
     try {
-      const response = await fetch('http://localhost/login.php/register', {
+      const response = await fetch('https://streamingapi.slynk.org/login.php/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, pass: password }),

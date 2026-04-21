@@ -1,5 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 
+const GENRE_OPTIONS = [
+  "Action",
+  "Adventure",
+  "Animation",
+  "Biography",
+  "Comedy",
+  "Crime",
+  "Documentary",
+  "Drama",
+  "Family",
+  "Fantasy",
+  "History",
+  "Horror",
+  "Music",
+  "Mystery",
+  "Romance",
+  "Sci-Fi",
+  "Sport",
+  "Thriller",
+  "War",
+  "Western",
+];
+
 
 function FormModal({ 
       film, 
@@ -15,26 +38,40 @@ function FormModal({
       IMDB_API : any
     }) {
   const isEdit = !!film.filmId;
+  const parsedExistingGenres = Array.isArray(film.generi)
+    ? film.generi
+    : String(film.genere || "")
+        .split(",")
+        .map((g: string) => g.trim())
+        .filter(Boolean);
+
   const [form,        setForm]        = useState({
     durataFilm: film.durataFilm ?? "",
     phath: film.phath ?? "",
+    generi: parsedExistingGenres,
     watchlist: !!film.watchlist
   });
+
   const [imdbResults, setImdbResults] = useState([]);
   const [imdbLoading, setImdbLoading] = useState(false);
+  const [genreInput, setGenreInput] = useState("");
   const debounce : any = useRef(null);
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: string, v: any) => setForm(f => ({ ...f, [k]: v }));
+  const genreDatalistId = "genre-options-list";
 
   useEffect(() => {
+
     clearTimeout(debounce.current);
     const q = pathToQuery(form.phath);
+
     if (!q) { setImdbResults([]); return; }
+
     debounce.current = setTimeout(async () => {
       setImdbLoading(true);
       try {
         const res  = await fetch(IMDB_API(q));
         const data = await res.json();
-        setImdbResults(Array.isArray(data?.description) ? data.description.slice(0, 6) : []);
+        setImdbResults(Array.isArray(data?.description) ? data.description.slice(0, 4) : []);
       } catch { setImdbResults([]); }
       finally  { setImdbLoading(false); }
     }, 700);
@@ -45,6 +82,23 @@ function FormModal({
     const slug = title.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
     set("phath", `${slug}.mp4`);
     setImdbResults([]);
+  };
+
+  const addGenre = (rawGenre: string) => {
+    const cleaned = String(rawGenre || "").trim();
+    if (!cleaned) return;
+    if (cleaned.length > 20) return;
+    const alreadySelected = form.generi.some((g: string) => g.toLowerCase() === cleaned.toLowerCase());
+    if (alreadySelected) {
+      setGenreInput("");
+      return;
+    }
+    set("generi", [...form.generi, cleaned]);
+    setGenreInput("");
+  };
+
+  const removeGenre = (genreToRemove: string) => {
+    set("generi", form.generi.filter((g: string) => g !== genreToRemove));
   };
 
   const valid = form.phath.trim() && form.durataFilm !== "";
@@ -90,6 +144,56 @@ function FormModal({
             }
           </div>
         )}
+
+        <div>
+          <p className="label" style={{ marginBottom:6 }}>Genere</p>
+          <div style={{ display:"flex", gap:8 }}>
+            <input
+              value={genreInput}
+              onChange={(e) => setGenreInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addGenre(genreInput);
+                }
+              }}
+              list={genreDatalistId}
+              placeholder="Scrivi o seleziona un genere"
+              style={{ background:"rgba(255,255,255,.05)", border:"1px solid rgba(255,255,255,.1)", color:"#e6f0ed", borderRadius:10, padding:"12px 16px", fontFamily:"inherit", fontSize:15, width:"100%", outline:"none", minHeight:46 }}
+            />
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => addGenre(genreInput)}
+              style={{ padding:"10px 14px", flexShrink:0, fontSize:13 }}
+            >
+              Aggiungi
+            </button>
+          </div>
+          <datalist id={genreDatalistId}>
+            {GENRE_OPTIONS.map((genre) => (
+              <option key={genre} value={genre} />
+            ))}
+          </datalist>
+          <div style={{ display:"flex", flexWrap:"wrap", gap:8, marginTop:10 }}>
+            {form.generi.length === 0 && (
+              <span style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>Nessun genere selezionato</span>
+            )}
+            {form.generi.map((genre: string) => (
+              <span key={genre} style={{ display:"inline-flex", alignItems:"center", gap:7, fontSize:12, padding:"6px 10px", borderRadius:999, background:"rgba(245,166,35,.16)", color:"#f5c36b" }}>
+                {genre}
+                <button
+                  type="button"
+                  onClick={() => removeGenre(genre)}
+                  style={{ background:"transparent", border:"none", color:"inherit", cursor:"pointer", padding:0, lineHeight:1, fontSize:13 }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+          </div>
+          <p style={{ fontSize:11, color:"rgba(255,255,255,.2)", marginTop:5 }}>Input con autocomplete: premi Invio o Aggiungi (max 20 caratteri per genere)</p>
+        </div>
 
         <div>
           <p className="label" style={{ marginBottom:6 }}>Durata (minuti) <span style={{ color:"#e8734a" }}>*</span></p>

@@ -1,15 +1,16 @@
 // @ts-nocheck
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import "./index.css";
 
 import Header     from '../pages/application/header';
 import FilmCard   from "./application/films_cards";
 import FormModal  from "./application/Form_modal";
 import ViewModal  from "./application/modal";
-import UploadModal from "./application/Upload_modal";
+import UploadModal from "./application/upload-modal/Upload_modal";
+import StreamingPage from "./application/streaming_page";
 
-const DB_API     = "http://localhost/film.php";
-const UPLOAD_API = "http://localhost/upload.php";
+const DB_API     = "https://streamingapi.slynk.org/film.php";
+const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
 const IMDB_API   = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
 const getToken   = () => localStorage.getItem("token") || "";
 const authHdr    = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
@@ -26,6 +27,7 @@ export default function FilmApp({ onLogout }) {
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState(null);
   const [modal,   setModal]   = useState(null);
+  const [streaming, setStreaming] = useState(null);
   const [toast,   setToast]   = useState(null);
   const [search,  setSearch]  = useState("");
 
@@ -93,12 +95,13 @@ export default function FilmApp({ onLogout }) {
       if (!res.ok || !payload?.success) throw new Error(apiErrorMessage(payload, "Errore eliminazione"));
       showToast("Film eliminato");
       setFilms(f => f.filter(x => x.filmId !== filmId));
+      setModal(null);
     } catch (e) {
       showToast(e.message, false);
     }
   };
 
-  const saveFilm = async ({ filmId, durataFilm, phath, watchlist }) => {
+  const saveFilm = async ({ filmId, durataFilm, phath, watchlist, generi }) => {
     const isEdit = !!filmId;
     try {
       const res  = await fetch(isEdit ? `${DB_API}/${filmId}` : DB_API, {
@@ -107,6 +110,7 @@ export default function FilmApp({ onLogout }) {
         body:    JSON.stringify({
           durataFilm: parseFloat(durataFilm),
           phath,
+          generi: Array.isArray(generi) ? generi.map((g) => String(g).trim()).filter(Boolean) : [],
           watchlist: !!watchlist,
         }),
       });
@@ -123,7 +127,14 @@ export default function FilmApp({ onLogout }) {
 
       // After a new film is saved → auto-open upload modal
       if (!isEdit) {
-        const newFilm = { filmId: payload?.data?.filmId, phath, durataFilm };
+        const normalizedGeneri = Array.isArray(generi) ? generi.map((g) => String(g).trim()).filter(Boolean) : [];
+        const newFilm = {
+          filmId: payload?.data?.filmId,
+          phath,
+          durataFilm,
+          generi: normalizedGeneri,
+          genere: normalizedGeneri.join(", "),
+        };
         setTimeout(() => setModal({ type: "upload", film: newFilm }), 300);
       }
     } catch (e) {
@@ -161,12 +172,87 @@ export default function FilmApp({ onLogout }) {
     }
   };
 
+  const refreshFilmStatus = useCallback(async (filmId) => {
+    try {
+      const res = await fetch(`${DB_API}/${filmId}`, { headers: authHdr() });
+      const payload = await res.json();
+      if (isUnauthorized(res.status, payload)) {
+        onLogout();
+        return null;
+      }
+      if (!res.ok || !payload?.success || !payload?.data) return null;
+
+      const updatedFilm = payload.data;
+      setFilms((prev) => prev.map((f) => (f.filmId === filmId ? { ...f, ...updatedFilm } : f)));
+      setStreaming((prev) => {
+        if (!prev || prev?.film?.filmId !== filmId) return prev;
+        return { ...prev, film: { ...prev.film, ...updatedFilm } };
+      });
+      return updatedFilm;
+    } catch {
+      return null;
+    }
+  }, [onLogout]);
+
   // ── Search filter — use #TITLE (all-caps) from iamidiotareyoutoo ──────
   const visible = films.filter(f => {
     if (!search) return true;
     const title = imdbMap[f.filmId]?.["#TITLE"] ?? pathToQuery(f.phath);
-    return title.toLowerCase().includes(search.toLowerCase());
+    const genre = String(f?.genere ?? "");
+    const query = search.toLowerCase();
+    return title.toLowerCase().includes(query) || genre.toLowerCase().includes(query);
   });
+
+  const personalizedFeed = useMemo(() => {
+    const parseGenres = (film) => {
+      if (Array.isArray(film?.generi)) return film.generi.filter(Boolean);
+      return String(film?.genere || "")
+        .split(",")
+        .map((g) => g.trim())
+        .filter(Boolean);
+    };
+
+    const genreScore = new Map();
+    films.forEach((film) => {
+      const watchedSeconds = Number(film?.durataVista || 0);
+      const watchedWeight = Math.min(6, watchedSeconds / 600); // +1 every 10 minutes watched
+      const watchlistWeight = film?.watchlist ? 2 : 0;
+      const totalWeight = watchedWeight + watchlistWeight;
+      if (totalWeight <= 0) return;
+      parseGenres(film).forEach((g) => {
+        genreScore.set(g, (genreScore.get(g) || 0) + totalWeight);
+      });
+    });
+
+    const hasTasteProfile = genreScore.size > 0;
+    const ranked = [...visible].sort((a, b) => {
+      const aGenres = parseGenres(a);
+      const bGenres = parseGenres(b);
+      const aScore = aGenres.reduce((sum, g) => sum + (genreScore.get(g) || 0), 0);
+      const bScore = bGenres.reduce((sum, g) => sum + (genreScore.get(g) || 0), 0);
+      const aWatched = Number(a?.durataVista || 0) > 0 ? 1 : 0;
+      const bWatched = Number(b?.durataVista || 0) > 0 ? 1 : 0;
+
+      // Prefer movies matching user taste and less watched.
+      if (bScore !== aScore) return bScore - aScore;
+      if (aWatched !== bWatched) return aWatched - bWatched;
+      return Number(b?.filmId || 0) - Number(a?.filmId || 0);
+    });
+
+    if (!hasTasteProfile) {
+      // New/empty profile: propose recent films as starter feed.
+      return [...visible]
+        .sort((a, b) => Number(b?.filmId || 0) - Number(a?.filmId || 0))
+        .slice(0, 6);
+    }
+
+    return ranked.slice(0, 6);
+  }, [films, visible]);
+
+  const watchlistFilms = useMemo(
+    () => visible.filter((film) => !!film?.watchlist),
+    [visible]
+  );
 
   // ── Render ────────────────────────────────────────────────────────────
   return (
@@ -180,7 +266,70 @@ export default function FilmApp({ onLogout }) {
         onLogout={onLogout}
       />
 
-      <main style={{ padding:24, maxWidth:1400, margin:"0 auto" }}>
+      <main style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
+        {streaming && (
+          <StreamingPage
+            film={streaming.film}
+            imdb={streaming.imdb}
+            pathToQuery={pathToQuery}
+            onRefreshFilmStatus={refreshFilmStatus}
+            onBack={() => setStreaming(null)}
+            onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
+            onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
+          />
+        )}
+
+        {!streaming && (
+          <>
+        {!loading && !error && !search && personalizedFeed.length > 0 && (
+          <section style={{ marginBottom:24 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
+              <h3 style={{ fontSize:16, margin:0 }}>✨ Per Te</h3>
+              <p style={{ fontSize:11, color:"rgba(255,255,255,.4)", margin:0 }}>
+                Feed personalizzato in base a watchlist, tempo visto e generi
+              </p>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+              {personalizedFeed.map((film, i) => (
+                <FilmCard
+                  key={`feed-${film.filmId}`}
+                  film={film}
+                  imdb={imdbMap[film.filmId]}
+                  delay={i * 35}
+                  pathToQuery={() => pathToQuery(film.phath)}
+                  onView={()   => setModal({ type:"view",   film, imdb: imdbMap[film.filmId] })}
+                  onEdit={()   => setModal({ type:"form",   film: { ...film } })}
+                  onUpload={()  => setModal({ type:"upload", film })}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
+        {!loading && !error && !search && watchlistFilms.length > 0 && (
+          <section style={{ marginBottom:24 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
+              <h3 style={{ fontSize:16, margin:0 }}>📌 Watchlist</h3>
+              <p style={{ fontSize:11, color:"rgba(255,255,255,.4)", margin:0 }}>
+                I film che hai salvato per dopo
+              </p>
+            </div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+              {watchlistFilms.map((film, i) => (
+                <FilmCard
+                  key={`watchlist-${film.filmId}`}
+                  film={film}
+                  imdb={imdbMap[film.filmId]}
+                  delay={i * 35}
+                  pathToQuery={() => pathToQuery(film.phath)}
+                  onView={()   => setModal({ type:"view",   film, imdb: imdbMap[film.filmId] })}
+                  onEdit={()   => setModal({ type:"form",   film: { ...film } })}
+                  onUpload={()  => setModal({ type:"upload", film })}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         {error && (
           <div style={{
@@ -239,6 +388,8 @@ export default function FilmApp({ onLogout }) {
             ))}
           </div>
         )}
+          </>
+        )}
       </main>
 
       {/* Modals */}
@@ -252,10 +403,12 @@ export default function FilmApp({ onLogout }) {
               onClose={() => setModal(null)}
               onEdit={() => setModal({ type:"form", film: { ...modal.film } })}
               onUpload={() => setModal({ type:"upload", film: modal.film })}
+              onOpenStreaming={() => {
+                setModal(null);
+                setStreaming({ film: modal.film, imdb: modal.imdb });
+              }}
               onDelete={() => deleteFilm(modal.film.filmId)}
               pathToQuery={() => pathToQuery(modal.film.phath)}
-              onWatchProgress={(seconds) => syncWatchingState(modal.film.filmId, seconds, false)}
-              onWatchEnded={(seconds) => syncWatchingState(modal.film.filmId, seconds, true)}
             />
           )}
 
