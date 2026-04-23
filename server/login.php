@@ -38,7 +38,7 @@ require_once __DIR__ . '/connect.php';
 session_start();
 
 // ── Config ────────────────────────────────────────────────────────────────────
-define('TOKEN_TTL_HOURS', 24);
+define('TOKEN_TTL_HOURS', 48);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
