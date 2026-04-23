@@ -4,6 +4,7 @@ services:
     build: .
     volumes:
       - ./server:/var/www/html
+      - /mnt/smb_share/uploads/films:/var/www/html/uploads/films
     ports:
       - "80:80"
     env_file:
