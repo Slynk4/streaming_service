@@ -58,7 +58,7 @@ const App = () => {
   useEffect(() => {
     const restoreSession = async () => {
       try {
-        const response = await fetch('http://streamingapi.slynk.org/login.php/session', {
+        const response = await fetch('https://streamingapi.slynk.org/login.php/session', {
           method: 'GET',
           credentials: 'include',
         });
