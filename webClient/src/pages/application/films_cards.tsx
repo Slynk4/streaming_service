@@ -43,7 +43,7 @@ function FilmCard({
               {film.durataFilm}m
             </div>
           )}
-          {locked && (
+          {!locked && (
             <div
               className="chip"
               style={{
@@ -55,7 +55,7 @@ function FilmCard({
                 color:"#86efac",
               }}
             >
-              Locked
+              modificabile
             </div>
           )}
           {film.watchlist && (
