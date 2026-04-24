@@ -52,7 +52,7 @@ function handleListFilms(PDO $pdo): void
         $stmt->execute();
 
         $films = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        $uploadDir = '/mnt/smb_share/uploads/films/';
+        $uploadDir = 'uploads/films/';
         $baseUrl = buildPublicBaseUrl();
         foreach ($films as &$film) {
             $film = enrichFilmForStreaming($film, $uploadDir, $baseUrl);
@@ -104,7 +104,7 @@ function handleGetFilm(PDO $pdo, int $filmId): void
             jsonResponse(404, ['success' => false, 'message' => "Film con ID $filmId non trovato."]);
         }
 
-        $film = enrichFilmForStreaming($film, '/mnt/smb_share/uploads/films/', buildPublicBaseUrl());
+        $film = enrichFilmForStreaming($film, 'uploads/films/', buildPublicBaseUrl());
         jsonResponse(200, ['success' => true, 'data' => $film]);
     } catch (PDOException $e) {
         jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
@@ -179,16 +179,16 @@ function handleCreateFilm(PDO $pdo): void
                 'filmId' => $newId,
                 'durataFilm' => (float) $durataFilm,
                 'phath' => $phath,
-                'uploaded' => file_exists('/mnt/smb_share/uploads/films/' . $filmDirName . '/' . $baseName)
-                    || file_exists('/mnt/smb_share/uploads/films/' . $baseName),
-                'sourcePath' => '/mnt/smb_share/uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($baseName),
-                'sourceUrl' => $baseUrl . '/mnt/smb_share/uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($baseName),
+                'uploaded' => file_exists('uploads/films/' . $filmDirName . '/' . $baseName)
+                    || file_exists('uploads/films/' . $baseName),
+                'sourcePath' => 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($baseName),
+                'sourceUrl' => $baseUrl . 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($baseName),
                 'filmDir' => $filmDirName,
                 'hlsFilename' => buildHlsFilename($baseName),
-                'hlsUploaded' => file_exists('/mnt/smb_share/uploads/films/' . $filmDirName . '/' . buildHlsFilename($baseName))
-                    || file_exists('/mnt/smb_share/uploads/films/' . buildHlsFilename($baseName)),
-                'hlsPath' => '/mnt/smb_share/uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode(buildHlsFilename($baseName)),
-                'hlsUrl' => $baseUrl . '/mnt/smb_share/uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode(buildHlsFilename($baseName)),
+                'hlsUploaded' => file_exists('uploads/films/' . $filmDirName . '/' . buildHlsFilename($baseName))
+                    || file_exists('uploads/films/' . buildHlsFilename($baseName)),
+                'hlsPath' => 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode(buildHlsFilename($baseName)),
+                'hlsUrl' => $baseUrl . 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode(buildHlsFilename($baseName)),
                 'watchlist' => (bool) $watchlist,
                 'durataVista' => (float) $durataVista,
                 'genere' => !empty($generi) ? implode(', ', $generi) : null,
@@ -303,9 +303,9 @@ function handleDeleteFilm(PDO $pdo, int $filmId): void
         }
 
         $name = basename((string) ($film['phath'] ?? ''));
-        $filmDir = '/mnt/smb_share/uploads/films/' . buildFilmDirName($name);
-        $legacyVideoPath = '/mnt/smb_share/uploads/films/' . $name;
-        $legacyHlsPath = '/mnt/smb_share/uploads/films/' . buildHlsFilename($name);
+        $filmDir = 'uploads/films/' . buildFilmDirName($name);
+        $legacyVideoPath = 'uploads/films/' . $name;
+        $legacyHlsPath = 'uploads/films/' . buildHlsFilename($name);
 
         $pdo->beginTransaction();
         $pdo->prepare("DELETE FROM watchlist WHERE filmId = :id")->execute(['id' => $filmId]);
@@ -317,7 +317,7 @@ function handleDeleteFilm(PDO $pdo, int $filmId): void
         @unlink($legacyVideoPath);
         @unlink($legacyHlsPath);
 
-        $legacySegments = glob('/mnt/smb_share/uploads/films/' . pathinfo(buildHlsFilename($name), PATHINFO_FILENAME) . '_*.ts') ?: [];
+        $legacySegments = glob('uploads/films/' . pathinfo(buildHlsFilename($name), PATHINFO_FILENAME) . '_*.ts') ?: [];
         foreach ($legacySegments as $seg) {
             @unlink($seg);
         }
