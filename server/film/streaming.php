@@ -59,12 +59,12 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
     foreach ($sourceCandidateNames as $candidateName) {
         foreach ($filmDirCandidates as $dirCandidate) {
             if (file_exists($uploadDir . $dirCandidate . '/' . $candidateName)) {
-                $sourcePath = '/mnt/smb_share/uploads/films/' . rawurlencode($dirCandidate) . '/' . rawurlencode($candidateName);
+                $sourcePath = 'uploads/films/' . rawurlencode($dirCandidate) . '/' . rawurlencode($candidateName);
                 break 2;
             }
         }
         if (file_exists($uploadDir . $candidateName)) {
-            $sourcePath = '/mnt/smb_share/uploads/films/' . rawurlencode($candidateName);
+            $sourcePath = ' uploads/films/' . rawurlencode($candidateName);
             break;
         }
     }
@@ -75,18 +75,18 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
     foreach ($hlsCandidateNames as $candidateHlsName) {
         foreach ($filmDirCandidates as $dirCandidate) {
             if (file_exists($uploadDir . $dirCandidate . '/' . $candidateHlsName)) {
-                $hlsPath = '/mnt/smb_share/uploads/films/' . rawurlencode($dirCandidate) . '/' . rawurlencode($candidateHlsName);
+                $hlsPath = 'uploads/films/' . rawurlencode($dirCandidate) . '/' . rawurlencode($candidateHlsName);
                 break 2;
             }
         }
         if (file_exists($uploadDir . $candidateHlsName)) {
-            $hlsPath = '/mnt/smb_share/uploads/films/' . rawurlencode($candidateHlsName);
+            $hlsPath = 'uploads/films/' . rawurlencode($candidateHlsName);
             break;
         }
     }
     $hlsUploaded = $hlsPath !== null;
     if ($hlsPath === null && $hlsName !== '') {
-        $hlsPath = '/mnt/smb_share/uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($hlsName);
+        $hlsPath = 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($hlsName);
     }
 
     $film['uploaded'] = $uploaded;
