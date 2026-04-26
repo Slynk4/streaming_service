@@ -266,7 +266,7 @@ export default function FilmApp({ onLogout }) {
         onLogout={onLogout}
       />
 
-      <main className="px-4 sm:px-6 py-4 sm:py-6 max-w-screen-xl mx-auto">
+      <main className="app-main" style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
         {streaming && (
           <StreamingPage
             film={streaming.film}
@@ -289,7 +289,7 @@ export default function FilmApp({ onLogout }) {
                 Feed personalizzato in base a watchlist, tempo visto e generi
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+            <div className="film-grid" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
               {personalizedFeed.map((film, i) => (
                 <FilmCard
                   key={`feed-${film.filmId}`}
@@ -314,7 +314,7 @@ export default function FilmApp({ onLogout }) {
                 I film che hai salvato per dopo
               </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+            <div className="film-grid" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
               {watchlistFilms.map((film, i) => (
                 <FilmCard
                   key={`watchlist-${film.filmId}`}
