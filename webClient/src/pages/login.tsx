@@ -56,22 +56,18 @@ const Login = (
 
   return (
     <>
-      <div
-        className="font-body"
-        style={{ display: 'flex', minHeight: '100vh', background: '#0f1a1a' }}
-      >
+      {/* Outer wrapper — full viewport, dark bg, flex row */}
+      <div className="font-body flex min-h-screen" style={{ background: '#0f1a1a' }}>
 
-        {/* ── LEFT — Branding panel ─────────────────────────────────────────── */}
-        <div style={{
-          flex: '0 0 48%',
-          position: 'relative',
-          overflow: 'hidden',
-          background: 'linear-gradient(160deg, #0d1f1f 0%, #1a2e2a 50%, #0f1a1a 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: '4rem 5rem',
-        }}>
+        {/* ── LEFT — Branding panel — hidden on mobile, visible on md+ ── */}
+        <div
+          className="hidden md:flex flex-col justify-center relative overflow-hidden"
+          style={{
+            flex: '0 0 48%',
+            background: 'linear-gradient(160deg, #0d1f1f 0%, #1a2e2a 50%, #0f1a1a 100%)',
+            padding: '4rem 5rem',
+          }}
+        >
           <div className="blob" style={{ width: 420, height: 420, background: 'rgba(197,123,87,0.13)', top: -80, left: -120 }} />
           <div className="blob" style={{ width: 300, height: 300, background: 'rgba(191,221,187,0.07)', bottom: 60, right: -60 }} />
 
@@ -80,7 +76,7 @@ const Login = (
             background: 'linear-gradient(180deg, transparent, var(--border-color) 40%, transparent)',
           }} />
 
-          <div style={{ position: 'relative', zIndex: 1, maxWidth: 420 }}>
+          <div className="relative z-10" style={{ maxWidth: 420 }}>
             <p className="font-display fade-up-1" style={{
               fontSize: '0.75rem', letterSpacing: '0.22em',
               color: 'var(--color)', textTransform: 'uppercase', marginBottom: '1.5rem',
@@ -106,9 +102,7 @@ const Login = (
               'Sessione protetta con token dedicato',
               'Dati personali mai condivisi',
             ].map((item, i) => (
-              <div key={i} className={`fade-up-${i + 3}`} style={{
-                display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.9rem',
-              }}>
+              <div key={i} className={`fade-up-${i + 3} flex items-center gap-3 mb-4`}>
                 <span style={{
                   width: 6, height: 6, borderRadius: '50%',
                   background: 'var(--border-color)', flexShrink: 0,
@@ -126,21 +120,17 @@ const Login = (
           </p>
         </div>
 
-        {/* ── RIGHT — Form panel ────────────────────────────────────────────── */}
-        <div style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '3rem 2rem',
-          background: 'linear-gradient(170deg, #111e1e 0%, #0f1a1a 100%)',
-        }}>
-          <div style={{ width: '100%', maxWidth: 400 }}>
+        {/* ── RIGHT — Form panel — full width on mobile, flex-1 on md+ ── */}
+        <div
+          className="flex-1 flex items-center justify-center px-6 py-10 md:px-8"
+          style={{
+            background: 'linear-gradient(170deg, #111e1e 0%, #0f1a1a 100%)',
+          }}
+        >
+          <div className="w-full max-w-sm">
 
-            <div className="fade-up-1" style={{ marginBottom: '2.5rem' }}>
-              <h2 className="font-display" style={{
-                fontSize: '2rem', color: 'var(--color-white)', marginBottom: '0.4rem',
-              }}>
+            <div className="fade-up-1 mb-10">
+              <h2 className="font-display text-2xl md:text-3xl mb-1" style={{ color: 'var(--color-white)' }}>
                 Accedi
               </h2>
               <p style={{ color: 'rgba(222,255,242,0.35)', fontSize: '0.9rem' }}>
@@ -154,9 +144,9 @@ const Login = (
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-5">
 
-              <div className="fade-up-2" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div className="fade-up-2 flex flex-col gap-1.5">
                 <label style={{
                   fontSize: '0.78rem', color: 'rgba(222,255,242,0.4)',
                   letterSpacing: '0.08em', textTransform: 'uppercase',
@@ -169,12 +159,12 @@ const Login = (
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
-                  className="input-field"
-                  style={{ padding: '0.85rem 1rem', borderRadius: '0.5rem', fontSize: '0.95rem', width: '100%' }}
+                  className="input-field w-full"
+                  style={{ padding: '0.85rem 1rem', borderRadius: '0.5rem', fontSize: '0.95rem' }}
                 />
               </div>
 
-              <div className="fade-up-3" style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div className="fade-up-3 flex flex-col gap-1.5">
                 <label style={{
                   fontSize: '0.78rem', color: 'rgba(222,255,242,0.4)',
                   letterSpacing: '0.08em', textTransform: 'uppercase',
@@ -187,11 +177,11 @@ const Login = (
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  className="input-field"
-                  style={{ padding: '0.85rem 1rem', borderRadius: '0.5rem', fontSize: '0.95rem', width: '100%' }}
+                  className="input-field w-full"
+                  style={{ padding: '0.85rem 1rem', borderRadius: '0.5rem', fontSize: '0.95rem' }}
                 />
-                <a href="#" style={{
-                  alignSelf: 'flex-end', fontSize: '0.78rem',
+                <a href="#" className="self-end" style={{
+                  fontSize: '0.78rem',
                   color: 'var(--color)', textDecoration: 'none', marginTop: '0.15rem',
                 }}>
                   Password dimenticata?
@@ -218,7 +208,7 @@ const Login = (
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-primary fade-up-4"
+                className="btn-primary fade-up-4 flex items-center justify-center gap-2 w-full"
                 style={{
                   padding: '0.9rem',
                   borderRadius: '0.5rem',
@@ -231,10 +221,6 @@ const Login = (
                   marginTop: '0.25rem',
                   letterSpacing: '0.03em',
                   fontFamily: 'DM Sans, sans-serif',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
                 }}
               >
                 {loading ? (

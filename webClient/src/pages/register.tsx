@@ -63,29 +63,24 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
 
   return (
     <>
+      {/* Outer wrapper — full viewport, dark bg, flex row */}
       <div
-        className="reg-body"
-        style={{ display: 'flex', minHeight: '100vh', background: '#0f1a1a' }}
+        className="reg-body flex min-h-screen"
+        style={{ background: '#0f1a1a' }}
       >
 
-        {/* ── LEFT — Registration form ──────────────────────────────────────── */}
-        <div style={{
-          flex: 1,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '3rem 2rem',
-          background: 'linear-gradient(170deg, #111e1e 0%, #0f1a1a 100%)',
-        }}>
-          <div style={{ width: '100%', maxWidth: 400 }}>
+        {/* ── LEFT — Registration form — full width on mobile, flex-1 on md+ ── */}
+        <div
+          className="flex-1 flex items-center justify-center px-6 py-10 md:px-8"
+          style={{
+            background: 'linear-gradient(170deg, #111e1e 0%, #0f1a1a 100%)',
+          }}
+        >
+          <div className="w-full max-w-sm">
 
             {/* Header */}
-            <div className="r-fu1" style={{ marginBottom: '2rem' }}>
-              <h2 className="reg-display" style={{
-                fontSize: '2rem',
-                color: 'var(--color-white)',
-                marginBottom: '.4rem',
-              }}>
+            <div className="r-fu1 mb-8">
+              <h2 className="reg-display text-3xl mb-1.5" style={{ color: 'var(--color-white)' }}>
                 Registrati
               </h2>
               <p style={{ color: 'rgba(222,255,242,.35)', fontSize: '.9rem' }}>
@@ -99,10 +94,10 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
               </p>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
 
               {/* Email */}
-              <div className="r-fu2" style={{ display: 'flex', flexDirection: 'column', gap: '.38rem' }}>
+              <div className="r-fu2 flex flex-col gap-1.5">
                 <label style={{ fontSize: '.72rem', color: 'rgba(222,255,242,.4)', letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 700 }}>
                   Email
                 </label>
@@ -117,7 +112,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
               </div>
 
               {/* Password */}
-              <div className="r-fu3" style={{ display: 'flex', flexDirection: 'column', gap: '.38rem' }}>
+              <div className="r-fu3 flex flex-col gap-1.5">
                 <label style={{ fontSize: '.72rem', color: 'rgba(222,255,242,.4)', letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 700 }}>
                   Password
                 </label>
@@ -148,7 +143,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
               </div>
 
               {/* Confirm password */}
-              <div className="r-fu4" style={{ display: 'flex', flexDirection: 'column', gap: '.38rem' }}>
+              <div className="r-fu4 flex flex-col gap-1.5">
                 <label style={{ fontSize: '.72rem', color: 'rgba(222,255,242,.4)', letterSpacing: '.1em', textTransform: 'uppercase', fontWeight: 700 }}>
                   Conferma Password
                 </label>
@@ -176,7 +171,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
               </div>
 
               {/* Terms checkbox */}
-              <div className="r-fu4" style={{ display: 'flex', alignItems: 'flex-start', gap: '.65rem' }}>
+              <div className="r-fu4 flex items-start gap-2.5">
                 <input
                   type="checkbox"
                   id="terms"
@@ -225,18 +220,15 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
           </div>
         </div>
 
-        {/* ── RIGHT — Branding panel ────────────────────────────────────────── */}
-        <div style={{
-          flex: '0 0 52%',
-          position: 'relative',
-          overflow: 'hidden',
-          background: 'linear-gradient(150deg, #0d1f1f 0%, #1a2e2a 50%, #0f1a1a 100%)',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'flex-start',
-          padding: '4rem 5.5rem',
-        }}>
+        {/* ── RIGHT — Branding panel — hidden on mobile, visible on md+ ── */}
+        <div
+          className="hidden md:flex flex-col justify-center items-start relative overflow-hidden"
+          style={{
+            flex: '0 0 52%',
+            background: 'linear-gradient(150deg, #0d1f1f 0%, #1a2e2a 50%, #0f1a1a 100%)',
+            padding: '4rem 5.5rem',
+          }}
+        >
           {/* Blobs */}
           <div className="blob-reg blob-float" style={{ width: 380, height: 380, background: 'rgba(197,123,87,.14)', top: -60, right: -80 }} />
           <div className="blob-reg blob-float2" style={{ width: 260, height: 260, background: 'rgba(241,171,134,.08)', bottom: 80, left: -60 }} />
@@ -248,12 +240,11 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
           {/* Decorative grid lines */}
           <div style={{ position: 'absolute', inset: 0, backgroundImage: 'linear-gradient(rgba(197,123,87,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(197,123,87,.04) 1px, transparent 1px)', backgroundSize: '48px 48px' }} />
 
-          <div style={{ position: 'relative', zIndex: 1, maxWidth: 440 }}>
+          <div className="relative z-10" style={{ maxWidth: 440 }}>
             {/* Badge */}
-            <div className="r-fu1" style={{
-              display: 'inline-flex', alignItems: 'center', gap: '.5rem',
+            <div className="r-fu1 inline-flex items-center gap-2 mb-7" style={{
               background: 'rgba(197,123,87,.12)', border: '1px solid rgba(197,123,87,.3)',
-              borderRadius: '2rem', padding: '.35rem .9rem', marginBottom: '1.8rem',
+              borderRadius: '2rem', padding: '.35rem .9rem',
             }}>
               <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#bfddbb', display: 'block' }} />
               <span style={{ fontSize: '.72rem', color: 'var(--color)', letterSpacing: '.18em', textTransform: 'uppercase', fontWeight: 700 }}>
@@ -287,10 +278,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
               { n: '02', label: 'Scegli una password sicura' },
               { n: '03', label: 'Sei dentro — subito' },
             ].map(({ n, label }, i) => (
-              <div key={n} className={`r-fu${i + 3}`} style={{
-                display: 'flex', alignItems: 'center', gap: '1rem',
-                marginBottom: '1rem',
-              }}>
+              <div key={n} className={`r-fu${i + 3} flex items-center gap-4 mb-4`}>
                 <span style={{
                   width: 32, height: 32, borderRadius: '50%', flexShrink: 0,
                   background: 'rgba(197,123,87,.15)', border: '1px solid rgba(197,123,87,.4)',
@@ -302,11 +290,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
             ))}
 
             {/* Quote */}
-            <div className="r-fu6" style={{
-              marginTop: '2.5rem',
-              paddingLeft: '1.2rem',
-              borderLeft: '2px solid rgba(197,123,87,.4)',
-            }}>
+            <div className="r-fu6 mt-10 pl-5" style={{ borderLeft: '2px solid rgba(197,123,87,.4)' }}>
               <p style={{ color: 'rgba(222,255,242,.3)', fontSize: '.82rem', lineHeight: 1.7, fontStyle: 'italic' }}>
                 "La sicurezza dei tuoi dati è la nostra priorità — sempre."
               </p>

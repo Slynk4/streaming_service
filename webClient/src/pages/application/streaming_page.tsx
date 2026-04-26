@@ -247,27 +247,21 @@ function StreamingPage({
   }, [mp4Url, resumeSeconds, streamUrl, useMp4Fallback]);
 
   return (
-    <div style={{ maxWidth: 1000, margin: "0 auto", padding: "24px" }}>
-      <div style={{
-        display: "flex",
-        justifyContent: "space-between",
-        gap: 18,
-        marginBottom: 16,
-        padding: 16,
-        borderRadius: 14,
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-4 sm:py-6">
+      <div className="flex flex-col sm:flex-row justify-between gap-4 mb-4 p-4 rounded-2xl" style={{
         border: "1px solid rgba(255,255,255,.08)",
         background: poster
           ? `linear-gradient(90deg, rgba(8,10,14,.9) 0%, rgba(8,10,14,.72) 45%, rgba(8,10,14,.9) 100%), url("${poster}") center/cover no-repeat`
           : "linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02))",
       }}>
-        <div style={{ display: "flex", gap: 16, minWidth: 0 }}>
+        <div className="flex gap-4 min-w-0">
           {poster ? (
-            <img src={poster} alt={title} style={{ width: 120, height: 170, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />
+            <img src={poster} alt={title} className="flex-shrink-0 rounded-xl object-cover" style={{ width: 100, height: 145 }} />
           ) : (
-            <div style={{ width: 120, height: 170, borderRadius: 10, background: "rgba(255,255,255,.06)", flexShrink: 0 }} />
+            <div className="flex-shrink-0 rounded-xl" style={{ width: 100, height: 145, background: "rgba(255,255,255,.06)" }} />
           )}
-          <div style={{ minWidth: 0 }}>
-            <h2 style={{ fontSize: 26, margin: "0 0 6px 0", lineHeight: 1.2 }}>{title}</h2>
+          <div className="min-w-0">
+            <h2 className="text-xl sm:text-2xl font-bold leading-tight mb-1.5">{title}</h2>
             <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,.62)" }}>
               {year} · Film #{film.filmId} {rank ? `· IMDb rank #${rank}` : ""}
             </p>
@@ -281,7 +275,7 @@ function StreamingPage({
                 Cast: {actors}
               </p>
             )}
-            <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <div className="mt-3 flex flex-wrap gap-2">
               <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(232,115,74,.16)", color: "#f5a623" }}>
                 Durata: {durationMinutes > 0 ? `${durationMinutes} min` : "—"}
               </span>
@@ -301,7 +295,7 @@ function StreamingPage({
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "flex-start" }}>
+        <div className="flex items-start sm:justify-end">
           <button className="btn btn-ghost" onClick={onBack}>← Torna alla libreria</button>
         </div>
       </div>
