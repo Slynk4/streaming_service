@@ -21,7 +21,7 @@ export default function Header({
             display: "flex",
             flexDirection: "row",
             alignItems: "center",
-            flexWrap: "nowrap",
+            flexWrap: "wrap",
             padding: "12px 20px",
             gap: 12,
             background: "rgba(11,15,14,.92)",
@@ -29,7 +29,7 @@ export default function Header({
             borderBottom: "1px solid rgba(255,255,255,.05)",
         }}>
 
-            {/* Brand — kept as a plain div, never an h1, so no browser margin/display quirks */}
+            {/* Brand */}
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexShrink: 0 }}>
                 <span style={{
                     fontFamily: "'Bebas Neue', sans-serif",
@@ -41,7 +41,7 @@ export default function Header({
                 }}>
                     Cineteca
                 </span>
-                <span style={{
+                <span className="header-film-count" style={{
                     fontFamily: "Inter, sans-serif",
                     fontSize: 12,
                     color: "rgba(255,255,255,.25)",
@@ -52,13 +52,14 @@ export default function Header({
                 </span>
             </div>
 
-            {/* Flex spacer — pushes controls to the far right */}
+            {/* Flex spacer */}
             <div style={{ flex: 1 }} />
 
             <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Cerca film…"
+                className="header-search"
                 style={{
                     flexShrink: 0,
                     width: 200,
@@ -82,7 +83,7 @@ export default function Header({
                 <span style={{ fontSize: 18, lineHeight: 1 }}>+</span> Aggiungi
             </button>
 
-            <div style={{
+            <div className="header-account-section" style={{
                 display: "flex",
                 alignItems: "center",
                 gap: 10,
@@ -90,7 +91,7 @@ export default function Header({
                 paddingLeft: 12,
                 borderLeft: "1px solid rgba(255,255,255,.12)",
             }}>
-                <span style={{
+                <span className="header-account-label" style={{
                     fontSize: 12,
                     color: "rgba(255,255,255,.5)",
                     letterSpacing: ".08em",

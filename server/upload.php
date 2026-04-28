@@ -296,7 +296,7 @@ $filmDirPath    = UPLOAD_DIR . $filmDirName . '/';
 $publicFilmDir  = UPLOAD_URL . rawurlencode($filmDirName) . '/';
 
 if (!is_dir($filmDirPath) && !mkdir($filmDirPath, 0755, true)) {
-    jsonResponse(500, ['success' => false, 'message' => "Impossibile creare la cartella del film. $filmDirPath"]);
+    jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella del film.']);
 }
 
 $destPath = $filmDirPath . $unique;

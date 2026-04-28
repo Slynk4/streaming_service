@@ -1,8 +1,9 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Lato:wght@300;400;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500&family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=Lato:wght@300;400;700&display=swap');
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; overflow-y: auto; }
@@ -99,7 +100,8 @@ html, body, #root { height: 100%; overflow-y: auto; }
         .btn-sm{padding:6px 11px;font-size:11px;border-radius:7px}
         .btn-danger{background:rgba(248,113,113,.15);color:#fca5a5;border:1px solid rgba(248,113,113,.25)}
         .btn-danger:hover{background:rgba(248,113,113,.28)}
-        .overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px}
+        .overlay{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);backdrop-filter:blur(5px);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;}
+        @media(min-width:640px){.overlay{align-items:center;}}
         .modal{background:#111715;border:1px solid rgba(255,255,255,.09);border-radius:18px;width:100%;animation:fadeUp .3s ease both;overflow:hidden}
         .skeleton{background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%;animation:shimmer 1.5s linear infinite;border-radius:6px}
         @keyframes shimmer{0%{background-position:-200% 0}100%{background-position:200% 0}}
@@ -266,3 +268,54 @@ html, body, #root { height: 100%; overflow-y: auto; }
           filter: blur(90px);
           pointer-events: none;
         }
+
+/* ── Responsive — Phone (≤ 767px) ─────────────────────────────────────────── */
+@media (max-width: 767px) {
+
+  /* Auth pages: hide branding side panel, show only the form */
+  .auth-branding {
+    display: none !important;
+  }
+
+  /* Header: shrink search, hide "Account" label text */
+  .header-search {
+    width: 130px !important;
+  }
+  .header-account-label {
+    display: none !important;
+  }
+  .header-account-section {
+    margin-left: 0 !important;
+    padding-left: 8px !important;
+    border-left: none !important;
+  }
+
+  /* Film grid: 2 columns on phone */
+  .film-grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  /* Main padding reduced on phone */
+  .app-main {
+    padding: 14px !important;
+  }
+
+  /* Streaming page: stack info panel vertically */
+  .streaming-info-panel {
+    flex-direction: column !important;
+  }
+  .streaming-info-panel .streaming-back-btn {
+    align-self: flex-start;
+  }
+}
+
+/* ── Responsive — Small tablet (768px – 1023px) ────────────────────────────── */
+@media (min-width: 768px) and (max-width: 1023px) {
+  .header-search {
+    width: 160px !important;
+  }
+  .film-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}

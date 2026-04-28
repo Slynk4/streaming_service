@@ -154,7 +154,7 @@ export default function UploadModal({
 
   // ── render ──────────────────────────────────────────────────────────────────
   return (
-    <div style={card}>
+    <div className="modal flex flex-col gap-5 p-6 w-full" style={{ maxWidth:480, color:"#e6f0ed", fontFamily:"'Inter', sans-serif" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <h2 style={{ margin: 0, fontSize: 18 }}>📤 Carica Video</h2>
         <button
@@ -243,7 +243,7 @@ export default function UploadModal({
       )}
 
       {/* Actions */}
-      <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+      <div className="flex flex-wrap gap-2 justify-end">
         {status === "uploading" ? (
           <button style={btn(false)} onClick={cancel}>Annulla</button>
         ) : (
