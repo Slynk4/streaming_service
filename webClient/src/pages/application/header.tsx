@@ -33,13 +33,13 @@ export default function Header({
             <div style={{ display: "flex", alignItems: "baseline", gap: 10, flexShrink: 0 }}>
                 <span style={{
                     fontFamily: "'Bebas Neue', sans-serif",
-                    fontSize: 26,
-                    letterSpacing: ".1em",
+                    fontSize: 32,
+                    letterSpacing: ".5em",
                     background: "linear-gradient(135deg,#e8734a,#f5a623)",
                     WebkitBackgroundClip: "text",
                     WebkitTextFillColor: "transparent",
                 }}>
-                    Cineteca
+                    SEP
                 </span>
                 <span className="header-film-count" style={{
                     fontFamily: "Inter, sans-serif",

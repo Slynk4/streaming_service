@@ -256,6 +256,7 @@ export default function FilmApp({ onLogout }) {
 
   // ── Render ────────────────────────────────────────────────────────────
   return (
+
     <div style={{ minHeight:"100vh", background:"#0b0f0e", color:"#e6f0ed", fontFamily:"'Inter',sans-serif" }}>
 
       <Header
@@ -266,7 +267,7 @@ export default function FilmApp({ onLogout }) {
         onLogout={onLogout}
       />
 
-      <main className="app-main" style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
+      <main style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
         {streaming && (
           <StreamingPage
             film={streaming.film}
@@ -282,14 +283,14 @@ export default function FilmApp({ onLogout }) {
         {!streaming && (
           <>
         {!loading && !error && !search && personalizedFeed.length > 0 && (
-          <section className="mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
+          <section style={{ marginBottom:24 }}>
+            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
               <h3 style={{ fontSize:16, margin:0 }}>✨ Per Te</h3>
               <p style={{ fontSize:11, color:"rgba(255,255,255,.4)", margin:0 }}>
                 Feed personalizzato in base a watchlist, tempo visto e generi
               </p>
             </div>
-            <div className="film-grid" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
               {personalizedFeed.map((film, i) => (
                 <FilmCard
                   key={`feed-${film.filmId}`}
@@ -314,7 +315,7 @@ export default function FilmApp({ onLogout }) {
                 I film che hai salvato per dopo
               </p>
             </div>
-            <div className="film-grid" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
               {watchlistFilms.map((film, i) => (
                 <FilmCard
                   key={`watchlist-${film.filmId}`}
@@ -373,7 +374,7 @@ export default function FilmApp({ onLogout }) {
 
         ) : (
           // Film grid
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
             {visible.map((film, i) => (
               <FilmCard
                 key={film.filmId}

@@ -26,15 +26,13 @@ function ViewModal({
     const rank   = imdb?.["#RANK"]   ?? null;
     const genre  = film?.genere ?? "—";
     const locked = !!film.uploaded;
+
+    window.scrollTo(0,0);
   
     return (
       <div className="modal" style={{ maxWidth:600, maxHeight:"90vh", overflowY:"auto" }}>
-        {/* Poster + details — stacks on mobile */}
-        <div className="flex flex-col sm:flex-row gap-4 p-5 sm:p-6">
-          <div
-            className="flex-shrink-0 self-start"
-            style={{ width:100, aspectRatio:"2/3", borderRadius:12, overflow:"hidden", background:"rgba(255,255,255,.04)" }}
-          >
+        <div style={{ display:"flex", gap:20, padding:24 }}>
+          <div style={{ flexShrink:0, width:130, aspectRatio:"2/3", borderRadius:12, overflow:"hidden", background:"rgba(255,255,255,.04)" }}>
             {poster
               ? <img src={poster} alt={title} style={{ width:"100%", height:"100%", objectFit:"cover" }} />
               : <div style={{ width:"100%", height:"100%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:32, opacity:.15 }}>🎬</div>
@@ -74,16 +72,11 @@ function ViewModal({
             </div>
           </div>
         </div>
-
-        {/* Action bar — wraps on small screens */}
-        <div
-          className="flex flex-wrap gap-2 px-5 sm:px-6 py-3"
-          style={{ borderTop:"1px solid rgba(255,255,255,.06)" }}
-        >
+        <div style={{ display:"flex", gap:10, padding:"14px 24px", borderTop:"1px solid rgba(255,255,255,.06)" }}>
           {!locked && <button className="btn btn-primary" onClick={onEdit}>✏ Modifica</button>}
           {!locked && <button className="btn btn-upload" style={{ padding:"9px 16px", fontSize:13 }} onClick={onUpload}>⬆ Carica File</button>}
-          <button className="btn btn-danger" style={{ marginLeft:"auto", paddingLeft:"10px", paddingRight:"10px" }} onClick={onDelete}>🗑 Elimina</button>
-          <button className="btn btn-ghost" onClick={onClose}>Chiudi</button>
+          <button className="btn btn-danger" style={{ marginLeft:"auto", paddingLeft: "10px", paddingRight: "10px" }} onClick={onDelete}>🗑 Elimina</button>
+          <button className="btn btn-ghost"  onClick={onClose}>Chiudi</button>
         </div>
       </div>
     );

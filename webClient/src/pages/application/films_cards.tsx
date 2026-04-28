@@ -28,7 +28,7 @@ function FilmCard({
     const locked = !!film.uploaded;
 
     return (
-      <div className="card" style={{ animation:`fadeUp .4s ease both ${delay}ms` }} onClick={onView}>
+      <div className="card" style={{ animation:`fadeUp .4s ease both ${delay}ms`, maxWidth: 300 }} onClick={onView}>
         <div style={{ position:"relative", aspectRatio:"2/3", background:"rgba(255,255,255,.03)", overflow:"hidden" }}>
 
           {!loaded
