@@ -41,9 +41,136 @@ function buildFilmDirCandidates(string $fileName): array
     return !empty($candidates) ? $candidates : ['film'];
 }
 
+/**
+ * Returns true when the path looks like a series identifier (no video extension).
+ */
+function isSeriePhath(string $phath): bool
+{
+    $videoExts = ['mp4', 'mkv', 'avi', 'mov', 'webm'];
+    $ext = strtolower(pathinfo($phath, PATHINFO_EXTENSION));
+    return $ext === '' || !in_array($ext, $videoExts, true);
+}
+
+/**
+ * Extracts an integer episode number from a filename for sorting purposes.
+ * Recognises patterns like: ep01, ep1, e01, episode_1, s01e01, 1_pilota, just "1".
+ * Returns PHP_INT_MAX when no number is found (sorts to end).
+ */
+function extractEpisodeNumber(string $filename): int
+{
+    // s01e02 → use episode number (02)
+    if (preg_match('/s\d+e(\d+)/i', $filename, $m)) {
+        return (int) $m[1];
+    }
+    // ep01 / ep1 / e01 / episode_01
+    if (preg_match('/(?:ep?isode?[_\-\s]?)(\d+)/i', $filename, $m)) {
+        return (int) $m[1];
+    }
+    // Leading number: "01_title" or "1 - title"
+    if (preg_match('/^(\d+)[^0-9]/', $filename, $m)) {
+        return (int) $m[1];
+    }
+    // Any standalone number
+    if (preg_match('/(\d+)/', $filename, $m)) {
+        return (int) $m[1];
+    }
+    return PHP_INT_MAX;
+}
+
+/**
+ * Scans the series directory and returns a sorted array of episode descriptors.
+ */
+function buildEpisodesArray(string $serieDir, string $serieDirName, string $baseUrl): array
+{
+    $videoExts = ['mp4', 'mkv', 'avi', 'mov', 'webm'];
+    if (!is_dir($serieDir)) {
+        return [];
+    }
+
+    $files = scandir($serieDir);
+    if ($files === false) {
+        return [];
+    }
+
+    $episodes = [];
+    foreach ($files as $file) {
+        if ($file === '.' || $file === '..') continue;
+        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        if (!in_array($ext, $videoExts, true)) continue;
+
+        $hlsName     = buildHlsFilename($file);
+        $hlsFullPath = $serieDir . $hlsName;
+        $hlsUploaded = file_exists($hlsFullPath);
+
+        $hlsRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($hlsName);
+        $srcRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($file);
+
+        $episodes[] = [
+            'filename'    => $file,
+            'episodeNum'  => extractEpisodeNumber($file),
+            'sourcePath'  => $srcRelPath,
+            'sourceUrl'   => $baseUrl . $srcRelPath,
+            'hlsFilename' => $hlsName,
+            'hlsPath'     => $hlsRelPath,
+            'hlsUrl'      => $baseUrl . $hlsRelPath,
+            'hlsUploaded' => $hlsUploaded,
+        ];
+    }
+
+    // Sort by episode number, then alphabetically
+    usort($episodes, static function (array $a, array $b) {
+        if ($a['episodeNum'] !== $b['episodeNum']) {
+            return $a['episodeNum'] <=> $b['episodeNum'];
+        }
+        return strcmp($a['filename'], $b['filename']);
+    });
+
+    // Re-index and remove internal sort key
+    $indexed = [];
+    foreach (array_values($episodes) as $i => $ep) {
+        $ep['index'] = $i;
+        unset($ep['episodeNum']);
+        $indexed[] = $ep;
+    }
+    return $indexed;
+}
+
 function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl): array
 {
-    $name = isset($film['phath']) ? basename((string) $film['phath']) : '';
+    $phath = isset($film['phath']) ? trim((string) $film['phath']) : '';
+
+    // ── Series ───────────────────────────────────────────────────────────────
+    if ($phath !== '' && isSeriePhath($phath)) {
+        $saniName   = preg_replace('/[^a-zA-Z0-9\-_]/', '_', $phath);
+        $saniName   = is_string($saniName) ? trim($saniName, '_') : 'serie';
+        $serieDir   = $uploadDir . $saniName . '/';
+        $episodes   = buildEpisodesArray($serieDir, $saniName, $baseUrl);
+        $hasUploads = count($episodes) > 0;
+
+        // Expose first episode's HLS URL as the default hlsUrl for compatibility.
+        $firstEp    = $hasUploads ? $episodes[0] : null;
+
+        $film['isSerie']      = true;
+        $film['episodes']     = $episodes;
+        $film['filmDir']      = $saniName;
+        $film['uploaded']     = $hasUploads;
+        $film['hlsUploaded']  = $hasUploads && ($firstEp['hlsUploaded'] ?? false);
+        $film['hlsUrl']       = $firstEp ? $firstEp['hlsUrl']    : null;
+        $film['hlsPath']      = $firstEp ? $firstEp['hlsPath']   : null;
+        $film['hlsFilename']  = $firstEp ? $firstEp['hlsFilename'] : null;
+        $film['sourcePath']   = $firstEp ? $firstEp['sourcePath'] : null;
+        $film['sourceUrl']    = $firstEp ? $firstEp['sourceUrl']  : null;
+        $film['watchlist']    = ((int) ($film['watchlist']   ?? 0)) === 1;
+        $film['durataVista']  = (float) ($film['durataVista'] ?? 0);
+        $film['genere']       = isset($film['genere']) && trim((string) $film['genere']) !== '' ? (string) $film['genere'] : null;
+        $film['generi']       = $film['genere'] !== null
+            ? array_values(array_filter(array_map('trim', explode(',', (string) $film['genere'])), static fn($g) => $g !== ''))
+            : [];
+        return $film;
+    }
+
+    // ── Film (original logic) ─────────────────────────────────────────────────
+    $name = $phath !== '' ? basename($phath) : '';
     $sanitizedName = $name !== '' ? preg_replace('/[^a-zA-Z0-9.\-_]/', '_', $name) : '';
     if (!is_string($sanitizedName)) {
         $sanitizedName = '';
@@ -89,18 +216,20 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
         $hlsPath = 'uploads/films/' . rawurlencode($filmDirName) . '/' . rawurlencode($hlsName);
     }
 
-    $film['uploaded'] = $uploaded;
-    $film['sourcePath'] = $sourcePath;
-    $film['sourceUrl'] = $sourcePath !== null ? ($baseUrl . $sourcePath) : null;
-    $film['filmDir'] = $filmDirName !== '' ? $filmDirName : null;
+    $film['isSerie']     = false;
+    $film['episodes']    = [];
+    $film['uploaded']    = $uploaded;
+    $film['sourcePath']  = $sourcePath;
+    $film['sourceUrl']   = $sourcePath !== null ? ($baseUrl . $sourcePath) : null;
+    $film['filmDir']     = $filmDirName !== '' ? $filmDirName : null;
     $film['hlsFilename'] = $hlsName !== '' ? $hlsName : null;
     $film['hlsUploaded'] = $hlsUploaded;
-    $film['hlsPath'] = $hlsPath;
-    $film['hlsUrl'] = $hlsPath !== null ? ($baseUrl . $hlsPath) : null;
-    $film['watchlist'] = ((int) ($film['watchlist'] ?? 0)) === 1;
+    $film['hlsPath']     = $hlsPath;
+    $film['hlsUrl']      = $hlsPath !== null ? ($baseUrl . $hlsPath) : null;
+    $film['watchlist']   = ((int) ($film['watchlist']  ?? 0)) === 1;
     $film['durataVista'] = (float) ($film['durataVista'] ?? 0);
-    $film['genere'] = isset($film['genere']) && trim((string) $film['genere']) !== '' ? (string) $film['genere'] : null;
-    $film['generi'] = $film['genere'] !== null
+    $film['genere']      = isset($film['genere']) && trim((string) $film['genere']) !== '' ? (string) $film['genere'] : null;
+    $film['generi']      = $film['genere'] !== null
         ? array_values(array_filter(array_map('trim', explode(',', (string) $film['genere'])), static fn($g) => $g !== ''))
         : [];
 
