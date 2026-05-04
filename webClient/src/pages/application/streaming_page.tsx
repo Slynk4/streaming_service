@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Hls from "hls.js";
 
 // ─── Episode progress encoding ────────────────────────────────────────────────
@@ -108,7 +108,7 @@ function StreamingPage({
   const streamUrl = useMp4Fallback ? mp4Url : (resolvedHlsUrl || hlsUrl);
 
   // ── Reset when episode or film changes ────────────────────────────────────
-  const resetPlayer = useCallback(() => {
+  useEffect(() => {
     setUseMp4Fallback(false);
     setBuffering(true);
     setErrorMsg(null);
@@ -116,14 +116,17 @@ function StreamingPage({
     setResolvedHlsUrl(null);
     hasSeekedRef.current = false;
     lastSentRef.current  = 0;
-  }, []);
-
-  useEffect(() => { resetPlayer(); }, [film?.filmId, currentEpIdx]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [film?.filmId, currentEpIdx]);
 
   // ── HLS URL resolver ──────────────────────────────────────────────────────
+  // Deps: episode-specific hlsPath/hlsUrl (change when episode changes),
+  // film-level phath/hlsPath/hlsUrl, and useMp4Fallback.
+  // NOTE: isSerie and currentEpIdx are NOT deps — they're captured via currentEp.
   useEffect(() => {
     if (useMp4Fallback) return;
 
+    // Decide if HLS is available at all
     const hlsUploaded = isSerie
       ? (currentEp?.hlsUploaded ?? false)
       : film?.hlsUploaded;
@@ -135,14 +138,20 @@ function StreamingPage({
     }
 
     let cancelled = false;
-    const buildCandidates = () => {
-      if (isSerie && currentEp) {
-        return [currentEp.hlsUrl, `http://localhost${currentEp.hlsPath}`].filter(Boolean) as string[];
+
+    const buildCandidates = (): string[] => {
+      if (currentEp) {
+        // Serie episode
+        return [
+          currentEp.hlsUrl,
+          currentEp.hlsPath ? `http://localhost${currentEp.hlsPath}` : null,
+        ].filter(Boolean) as string[];
       }
-      const original  = String(film?.phath || "");
-      const base      = original.replace(/\.[^/.]+$/, "");
-      const extR      = original.replace(/\.[^/.]+$/, ".m3u8");
-      const hlsName   = extR === original ? `${original}.m3u8` : extR;
+      // Film
+      const original   = String(film?.phath || "");
+      const base       = original.replace(/\.[^/.]+$/, "");
+      const extR       = original.replace(/\.[^/.]+$/, ".m3u8");
+      const hlsName    = extR === original ? `${original}.m3u8` : extR;
       const normalized = base.replace(/\s+/g, "-");
       const underscored = base.replace(/\s+/g, "_");
       return Array.from(new Set([
@@ -160,13 +169,22 @@ function StreamingPage({
         try {
           const res = await fetch(url, { method: "GET", cache: "no-store" });
           if (!cancelled && res.ok) { setResolvedHlsUrl(url); return; }
-        } catch { /* try next */ }
+        } catch { /* try next candidate */ }
       }
-      if (!cancelled) { setUseMp4Fallback(true); setErrorMsg("HLS non trovato: uso fallback MP4."); }
+      if (!cancelled) {
+        setUseMp4Fallback(true);
+        setErrorMsg("HLS non trovato: uso fallback MP4.");
+      }
     };
+
     resolve();
     return () => { cancelled = true; };
-  }, [film?.hlsPath, film?.hlsUrl, film?.phath, useMp4Fallback, isSerie, currentEpIdx]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    film?.hlsPath, film?.hlsUrl, film?.phath,
+    currentEp?.hlsPath, currentEp?.hlsUrl,
+    useMp4Fallback,
+  ]);
 
   // ── Poll HLS readiness (film only) ───────────────────────────────────────
   useEffect(() => {
