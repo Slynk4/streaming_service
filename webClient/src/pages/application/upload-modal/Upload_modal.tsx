@@ -1,30 +1,44 @@
 // @ts-nocheck
 /**
- * Upload_modal_chunked.tsx
+ * Upload_modal.tsx
  *
- * Drop-in replacement for the original Upload_modal.
- * Splits the video file into CHUNK_SIZE chunks (default 90 MB, safe under
- * Cloudflare's 100 MB body limit) and POSTs them one by one to upload.php.
- * The PHP backend reassembles them and starts the HLS transcode as before.
- *
- * Props (same interface as the original component):
- *   film       – film object from DB  { filmId, phath, ... }
- *   onClose    – () => void
- *   onDone     – () => void   called on successful upload
- *   UPLOAD_API – string       "https://streamingapi.slynk.org/upload.php"
- *   getToken   – () => string returns the auth token
+ * Handles both film (single file) and serie (multi-episode folder) uploads.
+ * - Film mode: identical chunked upload as before.
+ * - Serie mode: uploads each episode sequentially via chunk upload,
+ *   passing `serie_name` so the server stores them in the series folder.
+ *   Only NEW episodes (not yet on the server) are uploaded.
  */
 
 import { useState, useRef, useCallback } from "react";
+import UploadDropZone from "./Upload_modal_dropzone";
 
 const CHUNK_SIZE = 90 * 1024 * 1024; // 90 MB — safely under CF's 100 MB limit
+const VIDEO_EXTS = ["mp4", "mkv", "avi", "mov", "webm"];
+
+const isSeriePath = (phath: string) => {
+  const ext = phath.split(".").pop()?.toLowerCase() ?? "";
+  return ext === "" || !VIDEO_EXTS.includes(ext);
+};
+
+/** Extract episode number from a filename for sorting (matches PHP logic). */
+const extractEpNum = (name: string): number => {
+  let m: RegExpMatchArray | null;
+  if ((m = name.match(/s\d+e(\d+)/i))) return parseInt(m[1]);
+  if ((m = name.match(/(?:ep?isode?[_\-\s]?)(\d+)/i))) return parseInt(m[1]);
+  if ((m = name.match(/^(\d+)[^0-9]/))) return parseInt(m[1]);
+  if ((m = name.match(/(\d+)/))) return parseInt(m[1]);
+  return Infinity;
+};
+
+const sortEpisodes = (files: File[]) =>
+  [...files].sort((a, b) => extractEpNum(a.name) - extractEpNum(b.name));
 
 // ─── tiny style helpers ────────────────────────────────────────────────────────
 const card: React.CSSProperties = {
   background: "#111715",
   borderRadius: 16,
   padding: 28,
-  width: "min(480px, 92vw)",
+  width: "min(520px, 94vw)",
   color: "#e6f0ed",
   fontFamily: "'Inter', sans-serif",
   display: "flex",
@@ -44,10 +58,10 @@ const btn = (accent = false): React.CSSProperties => ({
   transition: "opacity .15s",
 });
 
-const progressBar = (pct: number): React.CSSProperties => ({
+const progressBar = (pct: number, color = "#22c55e"): React.CSSProperties => ({
   height: 8,
   borderRadius: 99,
-  background: `linear-gradient(90deg, #22c55e ${pct}%, rgba(255,255,255,.08) ${pct}%)`,
+  background: `linear-gradient(90deg, ${color} ${pct}%, rgba(255,255,255,.08) ${pct}%)`,
   transition: "background .3s",
 });
 
@@ -59,104 +73,215 @@ export default function UploadModal({
   UPLOAD_API,
   getToken,
 }: {
-  film: { filmId: number | string; phath: string; [k: string]: unknown };
+  film: { filmId: number | string; phath: string; episodes?: any[]; [k: string]: unknown };
   onClose: () => void;
   onDone: () => void;
   UPLOAD_API: string;
   getToken: () => string;
 }) {
+  const isSerie = isSeriePath(film.phath);
+
+  // ── Film state ──────────────────────────────────────────────────────────────
   const [file, setFile] = useState<File | null>(null);
-  const [progress, setProgress] = useState(0);       // 0-100
+  const [dragOver, setDragOver] = useState(false);
+
+  // ── Serie state ─────────────────────────────────────────────────────────────
+  const [serieFiles, setSerieFiles] = useState<File[]>([]);
+
+  // ── Shared state ────────────────────────────────────────────────────────────
+  const [progress, setProgress] = useState(0);
+  const [epProgress, setEpProgress] = useState(0);   // current episode chunk progress
+  const [currentEpIndex, setCurrentEpIndex] = useState(0);
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [currentChunk, setCurrentChunk] = useState(0);
   const [totalChunks, setTotalChunks] = useState(0);
   const abortRef = useRef(false);
 
-  // Derive the filename from film.phath (same logic as the original modal)
-  const targetFilename: string = film?.phath
+  // ── Helpers ──────────────────────────────────────────────────────────────────
+  const serieName = isSerie
+    ? film.phath.replace(/[^a-zA-Z0-9\-_]/g, "_").replace(/^_+|_+$/g, "")
+    : "";
+
+  /** Build the set of episode filenames already on the server (from film.episodes). */
+  const existingEpNames = new Set<string>(
+    Array.isArray(film.episodes)
+      ? film.episodes.map((ep: any) => String(ep.filename ?? "").toLowerCase())
+      : []
+  );
+
+  /** Derive the target filename exactly like Upload_modal_chunked did. */
+  const targetFilename = isSerie
+    ? ""
+    : film.phath
     ? String(film.phath).split(/[/\\]/).pop() ?? ""
     : "";
 
-  const onFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0] ?? null;
-    setFile(picked);
-    setProgress(0);
-    setStatus("idle");
-    setErrorMsg("");
-  };
+  const fileSize = file
+    ? file.size > 1024 * 1024 * 1024
+      ? `${(file.size / 1024 / 1024 / 1024).toFixed(2)} GB`
+      : `${(file.size / 1024 / 1024).toFixed(1)} MB`
+    : "";
 
-  const uploadChunked = useCallback(async () => {
-    if (!file) return;
-    abortRef.current = false;
-    setStatus("uploading");
-    setErrorMsg("");
+  // ── Chunked upload for one file ──────────────────────────────────────────────
+  const uploadFileChunked = useCallback(
+    async (
+      targetFile: File,
+      filenameOverride: string,
+      extraFields: Record<string, string>,
+      onChunkProgress: (sent: number, total: number) => void
+    ) => {
+      const total = Math.ceil(targetFile.size / CHUNK_SIZE);
+      setTotalChunks(total);
 
-    const total = Math.ceil(file.size / CHUNK_SIZE);
-    setTotalChunks(total);
-
-    try {
       for (let i = 0; i < total; i++) {
         if (abortRef.current) throw new Error("Upload annullato.");
-
         setCurrentChunk(i + 1);
 
         const start = i * CHUNK_SIZE;
-        const end = Math.min(start + CHUNK_SIZE, file.size);
-        const blob = file.slice(start, end);
+        const end = Math.min(start + CHUNK_SIZE, targetFile.size);
+        const blob = targetFile.slice(start, end);
 
         const fd = new FormData();
-        fd.append("film", blob, file.name);      // field name must stay "film"
-        fd.append("filename", targetFilename || file.name);
+        fd.append("film", blob, targetFile.name);
+        fd.append("filename", filenameOverride || targetFile.name);
         fd.append("chunk_index", String(i));
         fd.append("total_chunks", String(total));
         fd.append("chunk_size", String(CHUNK_SIZE));
+        for (const [k, v] of Object.entries(extraFields)) fd.append(k, v);
 
         const res = await fetch(UPLOAD_API, {
           method: "POST",
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-            // ⚠ Do NOT set Content-Type here; the browser must set it with boundary
-          },
+          headers: { Authorization: `Bearer ${getToken()}` },
           body: fd,
         });
 
         const payload = await res.json().catch(() => ({}));
-
         if (!res.ok || payload?.success === false) {
           throw new Error(
             payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTP ${res.status})`
           );
         }
 
-        // Progress = chunks sent / total chunks
-        setProgress(Math.round(((i + 1) / total) * 100));
+        onChunkProgress(i + 1, total);
+      }
+    },
+    [UPLOAD_API, getToken]
+  );
 
-        // Last chunk: server responds 202 with HLS info — same as original
-        if (i === total - 1) {
+  // ── Film upload ──────────────────────────────────────────────────────────────
+  const uploadFilm = useCallback(async () => {
+    if (!file) return;
+    abortRef.current = false;
+    setStatus("uploading");
+    setErrorMsg("");
+    setProgress(0);
+
+    try {
+      await uploadFileChunked(file, targetFilename || file.name, {}, (sent, total) => {
+        setProgress(Math.round((sent / total) * 100));
+        if (sent === total) {
           setStatus("done");
           setTimeout(onDone, 600);
         }
-      }
+      });
     } catch (e: unknown) {
       if (!abortRef.current) {
         setStatus("error");
         setErrorMsg(e instanceof Error ? e.message : "Errore sconosciuto");
       }
     }
-  }, [file, UPLOAD_API, getToken, targetFilename, onDone]);
+  }, [file, targetFilename, uploadFileChunked, onDone]);
+
+  // ── Serie upload ─────────────────────────────────────────────────────────────
+  const uploadSerie = useCallback(async () => {
+    if (serieFiles.length === 0) return;
+    abortRef.current = false;
+    setStatus("uploading");
+    setErrorMsg("");
+
+    // Sort episodes and filter out already-uploaded ones.
+    const sorted = sortEpisodes(serieFiles);
+    const toUpload = sorted.filter(
+      (f) => !existingEpNames.has(f.name.toLowerCase())
+    );
+
+    if (toUpload.length === 0) {
+      setStatus("done");
+      setTimeout(onDone, 600);
+      return;
+    }
+
+    try {
+      for (let ei = 0; ei < toUpload.length; ei++) {
+        if (abortRef.current) throw new Error("Upload annullato.");
+        const epFile = toUpload[ei];
+        setCurrentEpIndex(ei);
+        setEpProgress(0);
+
+        await uploadFileChunked(
+          epFile,
+          epFile.name,
+          { serie_name: serieName },
+          (sent, total) => {
+            const epPct = Math.round((sent / total) * 100);
+            setEpProgress(epPct);
+            // Global progress = episodes done + current ep fraction
+            const globalPct = Math.round(((ei + sent / total) / toUpload.length) * 100);
+            setProgress(globalPct);
+          }
+        );
+      }
+      setStatus("done");
+      setTimeout(onDone, 600);
+    } catch (e: unknown) {
+      if (!abortRef.current) {
+        setStatus("error");
+        setErrorMsg(e instanceof Error ? e.message : "Errore sconosciuto");
+      }
+    }
+  }, [serieFiles, serieName, existingEpNames, uploadFileChunked, onDone]);
 
   const cancel = () => {
     abortRef.current = true;
     setStatus("idle");
     setProgress(0);
+    setEpProgress(0);
   };
 
-  // ── render ──────────────────────────────────────────────────────────────────
+  // ── File drop handlers (film only) ────────────────────────────────────────
+  const handleFileDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (status === "uploading" || status === "done") return;
+    const dropped = e.dataTransfer.files[0];
+    if (dropped) { setFile(dropped); setStatus("idle"); setErrorMsg(""); }
+  };
+
+  const handleClick = () => {
+    if (status === "uploading" || status === "done") return;
+    const inp = document.createElement("input");
+    inp.type = "file";
+    inp.accept = "video/mp4,video/x-matroska,video/x-msvideo,video/quicktime,video/webm";
+    inp.onchange = (ev: any) => {
+      const f = ev.target.files?.[0];
+      if (f) { setFile(f); setStatus("idle"); setErrorMsg(""); }
+    };
+    inp.click();
+  };
+
+  // ── Render ───────────────────────────────────────────────────────────────────
+  const sortedToUpload = isSerie
+    ? sortEpisodes(serieFiles).filter((f) => !existingEpNames.has(f.name.toLowerCase()))
+    : [];
+
   return (
     <div style={card}>
+      {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h2 style={{ margin: 0, fontSize: 18 }}>📤 Carica Video</h2>
+        <h2 style={{ margin: 0, fontSize: 18 }}>
+          {isSerie ? "📺 Carica Episodi" : "📤 Carica Video"}
+        </h2>
         <button
           onClick={onClose}
           style={{ background: "none", border: "none", color: "#aaa", fontSize: 20, cursor: "pointer" }}
@@ -165,79 +290,100 @@ export default function UploadModal({
         </button>
       </div>
 
-      {targetFilename && (
-        <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,.45)" }}>
-          File atteso: <code style={{ color: "#86efac" }}>{targetFilename}</code>
-        </p>
+      {/* Info strip */}
+      {isSerie ? (
+        <div style={{ background: "rgba(99,102,241,.1)", border: "1px solid rgba(99,102,241,.25)", borderRadius: 10, padding: "10px 14px", fontSize: 12, color: "rgba(180,182,255,.85)", lineHeight: 1.6 }}>
+          📂 Serie: <code style={{ color: "#a5b4fc" }}>{serieName}</code>
+          {existingEpNames.size > 0 && (
+            <span style={{ marginLeft: 8, color: "rgba(180,182,255,.6)" }}>
+              · {existingEpNames.size} episod{existingEpNames.size === 1 ? "io" : "i"} già presenti (non verranno ricaricati)
+            </span>
+          )}
+        </div>
+      ) : (
+        targetFilename && (
+          <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,.45)" }}>
+            File atteso: <code style={{ color: "#86efac" }}>{targetFilename}</code>
+          </p>
+        )
       )}
 
-      {/* File picker */}
-      <label style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        padding: "28px 16px",
-        border: "2px dashed rgba(255,255,255,.15)",
-        borderRadius: 12,
-        cursor: status === "uploading" ? "not-allowed" : "pointer",
-        opacity: status === "uploading" ? 0.5 : 1,
-      }}>
-        <span style={{ fontSize: 32 }}>🎬</span>
-        <span style={{ fontSize: 14, color: "rgba(255,255,255,.5)" }}>
-          {file ? file.name : "Clicca o trascina un file video"}
-        </span>
-        {file && (
-          <span style={{ fontSize: 12, color: "rgba(255,255,255,.3)" }}>
-            {(file.size / 1024 / 1024).toFixed(1)} MB
-            {" · "}
-            {Math.ceil(file.size / CHUNK_SIZE)} chunk
-            {Math.ceil(file.size / CHUNK_SIZE) !== 1 ? "s" : ""}
-          </span>
-        )}
-        <input
-          type="file"
-          accept="video/mp4,video/x-matroska,video/x-msvideo,video/quicktime,video/webm"
-          style={{ display: "none" }}
-          disabled={status === "uploading"}
-          onChange={onFileChange}
-        />
-      </label>
+      {/* Drop zone */}
+      <UploadDropZone
+        mode={isSerie ? "serie" : "film"}
+        done={status === "done"}
+        hasFile={!!file}
+        dragOver={dragOver}
+        uploading={status === "uploading"}
+        fileObj={file}
+        fileSize={fileSize}
+        onDrop={handleFileDrop}
+        onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+        onDragLeave={() => setDragOver(false)}
+        onClick={handleClick}
+        onRemoveFile={(e) => { e.stopPropagation(); setFile(null); setStatus("idle"); }}
+        serieFiles={serieFiles}
+        onSerieFilesSelected={(newFiles) => {
+          setSerieFiles((prev) => {
+            const existing = new Map(prev.map((f) => [f.name, f]));
+            newFiles.forEach((f) => existing.set(f.name, f));
+            return sortEpisodes(Array.from(existing.values()));
+          });
+          setStatus("idle");
+          setErrorMsg("");
+        }}
+        onSerieRemoveFile={(i) => {
+          setSerieFiles((prev) => {
+            const copy = [...prev];
+            copy.splice(i, 1);
+            return copy;
+          });
+        }}
+      />
 
-      {/* Progress */}
+      {/* New-episodes notice for serie */}
+      {isSerie && sortedToUpload.length > 0 && status !== "done" && (
+        <div style={{ fontSize: 12, color: "rgba(255,255,255,.45)", lineHeight: 1.7 }}>
+          ✨ Verranno caricati <strong style={{ color: "#86efac" }}>{sortedToUpload.length}</strong> nuov{sortedToUpload.length === 1 ? "o episodio" : "i episodi"}:
+          {sortedToUpload.map((f) => (
+            <span key={f.name} style={{ display: "block", marginLeft: 14, color: "rgba(255,255,255,.3)" }}>
+              • {f.name}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Progress — uploading */}
       {status === "uploading" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {isSerie && (
+            <>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "rgba(255,255,255,.5)" }}>
+                <span>Episodio {currentEpIndex + 1} / {sortedToUpload.length}</span>
+                <span>{epProgress}%</span>
+              </div>
+              <div style={progressBar(epProgress, "#818cf8")} />
+            </>
+          )}
           <div style={progressBar(progress)} />
           <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,.55)", textAlign: "center" }}>
-            Chunk {currentChunk} / {totalChunks} — {progress}%
+            {isSerie
+              ? `Progresso totale — ${progress}%`
+              : `Chunk ${currentChunk} / ${totalChunks} — ${progress}%`}
           </p>
         </div>
       )}
 
+      {/* Done */}
       {status === "done" && (
-        <div style={{
-          padding: "10px 16px",
-          background: "rgba(34,197,94,.12)",
-          border: "1px solid rgba(34,197,94,.3)",
-          borderRadius: 10,
-          color: "#86efac",
-          fontSize: 14,
-          textAlign: "center",
-        }}>
-          ✅ Upload completato! Conversione HLS in corso…
+        <div style={{ padding: "10px 16px", background: "rgba(34,197,94,.12)", border: "1px solid rgba(34,197,94,.3)", borderRadius: 10, color: "#86efac", fontSize: 14, textAlign: "center" }}>
+          ✅ {isSerie ? "Episodi caricati!" : "Upload completato!"} Conversione HLS in corso…
         </div>
       )}
 
+      {/* Error */}
       {status === "error" && (
-        <div style={{
-          padding: "10px 16px",
-          background: "rgba(248,113,113,.1)",
-          border: "1px solid rgba(248,113,113,.25)",
-          borderRadius: 10,
-          color: "#fca5a5",
-          fontSize: 14,
-        }}>
+        <div style={{ padding: "10px 16px", background: "rgba(248,113,113,.1)", border: "1px solid rgba(248,113,113,.25)", borderRadius: 10, color: "#fca5a5", fontSize: 14 }}>
           ⚠ {errorMsg}
         </div>
       )}
@@ -250,11 +396,14 @@ export default function UploadModal({
           <>
             <button style={btn(false)} onClick={onClose}>Chiudi</button>
             <button
-              style={{ ...btn(true), opacity: !file || status === "done" ? 0.4 : 1 }}
-              disabled={!file || status === "done"}
-              onClick={uploadChunked}
+              style={{
+                ...btn(true),
+                opacity: (isSerie ? sortedToUpload.length === 0 : !file) || status === "done" ? 0.4 : 1,
+              }}
+              disabled={(isSerie ? sortedToUpload.length === 0 : !file) || status === "done"}
+              onClick={isSerie ? uploadSerie : uploadFilm}
             >
-              {status === "error" ? "Riprova" : "Carica"}
+              {status === "error" ? "Riprova" : isSerie ? `Carica ${sortedToUpload.length} episod${sortedToUpload.length === 1 ? "io" : "i"}` : "Carica"}
             </button>
           </>
         )}
