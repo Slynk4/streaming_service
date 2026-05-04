@@ -79,7 +79,11 @@ export default function UploadModal({
   UPLOAD_API: string;
   getToken: () => string;
 }) {
-  const isSerie = isSeriePath(film.phath);
+  // ── Mode toggle: Film / Serie (default auto-detected from phath, user can override) ──
+  const [uploadMode, setUploadMode] = useState<"film" | "serie">(
+    () => isSeriePath(film.phath) ? "serie" : "film"
+  );
+  const isSerie = uploadMode === "serie";
 
   // ── Film state ──────────────────────────────────────────────────────────────
   const [file, setFile] = useState<File | null>(null);
@@ -90,13 +94,20 @@ export default function UploadModal({
 
   // ── Shared state ────────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
-  const [epProgress, setEpProgress] = useState(0);   // current episode chunk progress
+  const [epProgress, setEpProgress] = useState(0);
   const [currentEpIndex, setCurrentEpIndex] = useState(0);
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [currentChunk, setCurrentChunk] = useState(0);
   const [totalChunks, setTotalChunks] = useState(0);
   const abortRef = useRef(false);
+
+  const switchMode = (mode: "film" | "serie") => {
+    if (status === "uploading") return;
+    setUploadMode(mode);
+    setFile(null); setSerieFiles([]);
+    setStatus("idle"); setErrorMsg(""); setProgress(0);
+  };
 
   // ── Helpers ──────────────────────────────────────────────────────────────────
   const serieName = isSerie
@@ -288,6 +299,30 @@ export default function UploadModal({
         >
           ✕
         </button>
+      </div>
+
+      {/* Mode toggle pills */}
+      <div style={{ display: "flex", gap: 8 }}>
+        {(["film", "serie"] as const).map((mode) => (
+          <button
+            key={mode}
+            onClick={() => switchMode(mode)}
+            disabled={status === "uploading"}
+            style={{
+              padding: "6px 18px",
+              borderRadius: 999,
+              fontSize: 13,
+              fontWeight: 600,
+              border: uploadMode === mode ? "1px solid #818cf8" : "1px solid rgba(255,255,255,.12)",
+              background: uploadMode === mode ? "rgba(99,102,241,.28)" : "rgba(255,255,255,.05)",
+              color: uploadMode === mode ? "#a5b4fc" : "rgba(255,255,255,.5)",
+              cursor: status === "uploading" ? "not-allowed" : "pointer",
+              transition: "all .15s",
+            }}
+          >
+            {mode === "film" ? "🎬 Film" : "📺 Serie"}
+          </button>
+        ))}
       </div>
 
       {/* Info strip */}
