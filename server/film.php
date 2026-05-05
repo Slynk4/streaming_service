@@ -36,6 +36,10 @@ if ($path === '/' && $method === 'GET') {
     handleListFilms($pdo);
 }
 
+if ($path === '/sync' && $method === 'POST') {
+    handleSyncFilms($pdo);
+}
+
 if ($path === '/id' && $method === 'GET' && $filmId !== null) {
     handleGetFilm($pdo, $filmId);
 }

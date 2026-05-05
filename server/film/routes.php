@@ -16,6 +16,73 @@ function parseFilmRoute(): array
     return [$path, $method, $filmId];
 }
 
+function handleSyncFilms(PDO $pdo): void
+{
+    $authUser = requireAuth($pdo);
+    $uploadDir = __DIR__ . '/../../uploads/films/';
+
+    if (!is_dir($uploadDir)) {
+        jsonResponse(200, ['success' => true, 'added' => 0, 'message' => 'Upload dir not found']);
+        return;
+    }
+
+    try {
+        $stmt = $pdo->query("SELECT phath FROM film");
+        $existing = [];
+        while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+            $existing[] = rtrim((string)$row['phath'], '/');
+        }
+
+        $items = scandir($uploadDir);
+        if ($items === false) {
+            jsonResponse(500, ['success' => false, 'message' => 'Cannot read upload dir']);
+            return;
+        }
+
+        $added = 0;
+        $pdo->beginTransaction();
+        $insertStmt = $pdo->prepare("INSERT INTO film (phath, durataFilm) VALUES (:phath, 0)");
+
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') continue;
+            
+            $path = $uploadDir . $item;
+            $phathName = $item;
+
+            if (is_file($path)) {
+                $ext = strtolower(pathinfo($item, PATHINFO_EXTENSION));
+                // Skip HLS segments and playlists
+                if ($ext === 'ts' || $ext === 'm3u8' || strpos($item, '.') === 0) continue;
+            } else if (is_dir($path)) {
+                // It's a directory (series). phathName is the directory name.
+            }
+
+            // Check if exists
+            $found = false;
+            foreach ($existing as $ex) {
+                // If it's a file, existing phath might be full path or just name. We check basename.
+                if (basename($ex) === $phathName || $ex === $phathName) {
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (!$found) {
+                $insertStmt->execute([':phath' => $phathName]);
+                $added++;
+                $existing[] = $phathName; // Prevent duplicate inserts
+            }
+        }
+        $pdo->commit();
+        jsonResponse(200, ['success' => true, 'added' => $added]);
+    } catch (PDOException $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        jsonResponse(500, ['success' => false, 'message' => 'Database error', 'error' => $e->getMessage()]);
+    }
+}
+
 function handleListFilms(PDO $pdo): void
 {
     $authUser = requireAuth($pdo);

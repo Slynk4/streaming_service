@@ -39,6 +39,18 @@ export default function FilmApp({ onLogout }) {
     setLoading(true);
     setError(null);
     try {
+      // 1. Sync any new files/folders uploaded manually to the server
+      try {
+        const syncRes = await fetch(`${DB_API}/sync`, { method: "POST", headers: authHdr() });
+        const syncPayload = await syncRes.json();
+        if (syncPayload?.success && syncPayload?.added > 0) {
+          showToast(`Sincronizzati ${syncPayload.added} nuovi elementi dalla cartella.`);
+        }
+      } catch (e) {
+        console.warn("Auto-sync failed", e);
+      }
+
+      // 2. Load films
       const res  = await fetch(DB_API, { headers: authHdr() });
       const payload = await res.json();
       if (isUnauthorized(res.status, payload)) {
@@ -277,6 +289,7 @@ export default function FilmApp({ onLogout }) {
             onBack={() => setStreaming(null)}
             onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
             onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
+            onUpload={() => setModal({ type:"upload", film: streaming.film })}
           />
         )}
 
@@ -290,7 +303,7 @@ export default function FilmApp({ onLogout }) {
                 Feed personalizzato in base a watchlist, tempo visto e generi
               </p>
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
               {personalizedFeed.map((film, i) => (
                 <FilmCard
                   key={`feed-${film.filmId}`}
@@ -315,7 +328,7 @@ export default function FilmApp({ onLogout }) {
                 I film che hai salvato per dopo
               </p>
             </div>
-            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
               {watchlistFilms.map((film, i) => (
                 <FilmCard
                   key={`watchlist-${film.filmId}`}
@@ -374,7 +387,7 @@ export default function FilmApp({ onLogout }) {
 
         ) : (
           // Film grid
-          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(175px,1fr))", gap:18 }}>
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
             {visible.map((film, i) => (
               <FilmCard
                 key={film.filmId}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
 
 // ─── Episode progress encoding ────────────────────────────────────────────────
@@ -21,6 +21,7 @@ function StreamingPage({
   onBack,
   onWatchProgress,
   onWatchEnded,
+  onUpload,
 } : {
   film: any,
   imdb: any,
@@ -29,6 +30,7 @@ function StreamingPage({
   onBack: any,
   onWatchProgress: (encodedSeconds: number) => void,
   onWatchEnded: (encodedSeconds: number) => void,
+  onUpload: () => void,
 }) {
   const isSerie  = !!film?.isSerie;
   const episodes: any[] = Array.isArray(film?.episodes) ? film.episodes : [];
@@ -350,7 +352,16 @@ function StreamingPage({
             </div>
           </div>
         </div>
-        <div style={{ display: "flex", alignItems: "flex-start" }}>
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
+          {isSerie && (
+            <button
+              className="btn btn-upload"
+              style={{ padding: "8px 14px", fontSize: 13, background: "rgba(99,102,241,.18)", border: "1px solid rgba(99,102,241,.3)", color: "#a5b4fc" }}
+              onClick={onUpload}
+            >
+              ➕ Aggiungi Episodi
+            </button>
+          )}
           <button className="btn btn-ghost" onClick={onBack}>← Torna alla libreria</button>
         </div>
       </div>
