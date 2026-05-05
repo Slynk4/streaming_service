@@ -28,51 +28,64 @@ function FilmCard({
     const locked = !!film.uploaded;
 
     return (
-      <div 
-        className="card flex flex-col w-full mx-auto" 
-        style={{ animation:`fadeUp .4s ease both ${delay}ms` }} 
-        onClick={onView}
-      >
-        <div className="relative aspect-[2/3] bg-white/5 overflow-hidden group">
+      <div className="card" style={{ animation:`fadeUp .4s ease both ${delay}ms`, maxWidth: 300 }} onClick={onView}>
+        <div style={{ position:"relative", aspectRatio:"2/3", background:"rgba(255,255,255,.03)", overflow:"hidden" }}>
+
           {!loaded
-            ? <div className="skeleton w-full h-full" />
+            ? <div className="skeleton" style={{ width:"100%", height:"100%" }} />
             : poster
-              ? <img src={poster} alt={title} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
-              : <div className="w-full h-full flex items-center justify-center text-3xl sm:text-4xl opacity-15">🎬</div>
+              ? <img src={poster} alt={title} style={{ width:"100%", height:"100%", objectFit:"cover", transition:"transform .5s" }} loading="lazy" />
+              : <div style={{ width:"100%", height:"100%", display:"flex", alignItems:"center", justifyContent:"center", fontSize:40, opacity:.15 }}>🎬</div>
           }
 
           {film.durataFilm && (
-            <div className="chip chip-gold absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2 text-[9px] sm:text-[11px]">
+            <div className="chip chip-gold" style={{ position:"absolute", bottom:7, right:7 }}>
               {film.durataFilm}m
             </div>
           )}
           {!locked && (
             <div
-              className="chip absolute top-1.5 left-1.5 sm:top-2 sm:left-2 bg-green-400/20 border border-green-400/40 text-green-300 text-[9px] sm:text-[11px]"
+              className="chip"
+              style={{
+                position:"absolute",
+                top:7,
+                left:7,
+                background:"rgba(74, 222, 128, .18)",
+                border:"1px solid rgba(74, 222, 128, .4)",
+                color:"#86efac",
+              }}
             >
               modificabile
             </div>
           )}
           {film.watchlist && (
             <div
-              className="chip absolute top-1.5 right-1.5 sm:top-2 sm:right-2 bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[9px] sm:text-[11px]"
+              className="chip"
+              style={{
+                position:"absolute",
+                top:7,
+                right:7,
+                background:"rgba(245, 166, 35, .18)",
+                border:"1px solid rgba(245, 166, 35, .45)",
+                color:"#f5c36b",
+              }}
             >
               Watchlist
             </div>
           )}
 
           <div className="card-actions" onClick={e => e.stopPropagation()}>
-            {!locked && <button className="btn btn-ghost btn-sm text-[10px] sm:text-[11px]"  onClick={onEdit}>✏</button>}
-            {!locked && <button className="btn btn-upload btn-sm text-[10px] sm:text-[11px]" onClick={onUpload}>⬆ File</button>}
+            {!locked && <button className="btn btn-ghost btn-sm"  onClick={onEdit}>✏</button>}
+            {!locked && <button className="btn btn-upload btn-sm" onClick={onUpload}>⬆ File</button>}
           </div>
         </div>
 
-        <div className="p-2 sm:p-3 flex flex-col flex-grow justify-start">
-          <p className="text-xs sm:text-[13px] font-semibold leading-snug line-clamp-2 mb-1">
+        <div style={{ padding:"10px 12px" }}>
+          <p style={{ fontSize:13, fontWeight:600, lineHeight:1.35, display:"-webkit-box", WebkitLineClamp:2, WebkitBoxOrient:"vertical", overflow:"hidden", marginBottom:3 }}>
             {title || "—"}
           </p>
-          <p className="text-[10px] sm:text-[11px] text-white/30">{year ?? "—"}</p>
-          <p className="text-[10px] sm:text-[11px] text-amber-300/90 mt-0.5">{genre || "Genere non impostato"}</p>
+          <p style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>{year ?? "—"}</p>
+          <p style={{ fontSize:11, color:"rgba(245,195,107,.9)", marginTop:2 }}>{genre || "Genere non impostato"}</p>
         </div>
       </div>
     );

@@ -2,18 +2,18 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import "./index.css";
 
-import Header     from '../pages/application/header';
-import FilmCard   from "./application/films_cards";
-import FormModal  from "./application/Form_modal";
-import ViewModal  from "./application/modal";
+import Header from '../pages/application/header';
+import FilmCard from "./application/films_cards";
+import FormModal from "./application/Form_modal";
+import ViewModal from "./application/modal";
 import UploadModal from "./application/upload-modal/Upload_modal";
 import StreamingPage from "./application/streaming_page";
 
-const DB_API     = "https://streamingapi.slynk.org/film.php";
+const DB_API = "https://streamingapi.slynk.org/film.php";
 const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
-const IMDB_API   = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
-const getToken   = () => localStorage.getItem("token") || "";
-const authHdr    = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
+const IMDB_API = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
+const getToken = () => localStorage.getItem("token") || "";
+const authHdr = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
 const apiErrorMessage = (payload, fallback = "Errore API") =>
   payload?.errors?.[0] || payload?.message || fallback;
 
@@ -22,14 +22,14 @@ const pathToQuery = (phath) =>
   phath.replace(/\.[^/.]+$/, "").replace(/[_\-/\\]+/g, " ").trim();
 
 export default function FilmApp({ onLogout }) {
-  const [films,   setFilms]   = useState([]);
+  const [films, setFilms] = useState([]);
   const [imdbMap, setImdbMap] = useState({});
   const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState(null);
-  const [modal,   setModal]   = useState(null);
+  const [error, setError] = useState(null);
+  const [modal, setModal] = useState(null);
   const [streaming, setStreaming] = useState(null);
-  const [toast,   setToast]   = useState(null);
-  const [search,  setSearch]  = useState("");
+  const [toast, setToast] = useState(null);
+  const [search, setSearch] = useState("");
 
   const isUnauthorized = (status, payload) =>
     status === 401 || /token|sessione|scadut/i.test(String(payload?.message ?? ""));
@@ -51,7 +51,7 @@ export default function FilmApp({ onLogout }) {
       }
 
       // 2. Load films
-      const res  = await fetch(DB_API, { headers: authHdr() });
+      const res = await fetch(DB_API, { headers: authHdr() });
       const payload = await res.json();
       if (isUnauthorized(res.status, payload)) {
         onLogout();
@@ -98,7 +98,7 @@ export default function FilmApp({ onLogout }) {
   const deleteFilm = async (filmId) => {
     if (!confirm("Eliminare questo film?")) return;
     try {
-      const res  = await fetch(`${DB_API}/${filmId}`, { method: "DELETE", headers: authHdr() });
+      const res = await fetch(`${DB_API}/${filmId}`, { method: "DELETE", headers: authHdr() });
       const payload = await res.json();
       if (isUnauthorized(res.status, payload)) {
         onLogout();
@@ -116,10 +116,10 @@ export default function FilmApp({ onLogout }) {
   const saveFilm = async ({ filmId, durataFilm, phath, watchlist, generi }) => {
     const isEdit = !!filmId;
     try {
-      const res  = await fetch(isEdit ? `${DB_API}/${filmId}` : DB_API, {
-        method:  isEdit ? "PUT" : "POST",
+      const res = await fetch(isEdit ? `${DB_API}/${filmId}` : DB_API, {
+        method: isEdit ? "PUT" : "POST",
         headers: authHdr(),
-        body:    JSON.stringify({
+        body: JSON.stringify({
           durataFilm: parseFloat(durataFilm),
           phath,
           generi: Array.isArray(generi) ? generi.map((g) => String(g).trim()).filter(Boolean) : [],
@@ -269,7 +269,7 @@ export default function FilmApp({ onLogout }) {
   // ── Render ────────────────────────────────────────────────────────────
   return (
 
-    <div style={{ minHeight:"100vh", background:"#0b0f0e", color:"#e6f0ed", fontFamily:"'Inter',sans-serif" }}>
+    <div style={{ minHeight: "100vh", background: "#0b0f0e", color: "#e6f0ed", fontFamily: "'Inter',sans-serif" }}>
 
       <Header
         setModal={setModal}
@@ -279,7 +279,7 @@ export default function FilmApp({ onLogout }) {
         onLogout={onLogout}
       />
 
-      <main style={{ padding:24, maxWidth:1400, margin:"0 auto"}}>
+      <main style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }}>
         {streaming && (
           <StreamingPage
             film={streaming.film}
@@ -289,119 +289,116 @@ export default function FilmApp({ onLogout }) {
             onBack={() => setStreaming(null)}
             onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
             onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
-            onUpload={() => setModal({ type:"upload", film: streaming.film })}
+            onUpload={() => setModal({ type: "upload", film: streaming.film })}
           />
         )}
 
         {!streaming && (
           <>
-        {!loading && !error && !search && personalizedFeed.length > 0 && (
-          <section style={{ marginBottom:24 }}>
-            <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:10 }}>
-              <h3 style={{ fontSize:16, margin:0 }}>✨ Per Te</h3>
-              <p style={{ fontSize:11, color:"rgba(255,255,255,.4)", margin:0 }}>
-                Feed personalizzato in base a watchlist, tempo visto e generi
-              </p>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-              {personalizedFeed.map((film, i) => (
-                <FilmCard
-                  key={`feed-${film.filmId}`}
-                  film={film}
-                  imdb={imdbMap[film.filmId]}
-                  delay={i * 35}
-                  pathToQuery={() => pathToQuery(film.phath)}
-                  onView={()   => setModal({ type:"view",   film, imdb: imdbMap[film.filmId] })}
-                  onEdit={()   => setModal({ type:"form",   film: { ...film } })}
-                  onUpload={()  => setModal({ type:"upload", film })}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {!loading && !error && !search && watchlistFilms.length > 0 && (
-          <section className="mb-6">
-            <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
-              <h3 style={{ fontSize:16, margin:0 }}>📌 Watchlist</h3>
-              <p style={{ fontSize:11, color:"rgba(255,255,255,.4)", margin:0 }}>
-                I film che hai salvato per dopo
-              </p>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-              {watchlistFilms.map((film, i) => (
-                <FilmCard
-                  key={`watchlist-${film.filmId}`}
-                  film={film}
-                  imdb={imdbMap[film.filmId]}
-                  delay={i * 35}
-                  pathToQuery={() => pathToQuery(film.phath)}
-                  onView={()   => setModal({ type:"view",   film, imdb: imdbMap[film.filmId] })}
-                  onEdit={()   => setModal({ type:"form",   film: { ...film } })}
-                  onUpload={()  => setModal({ type:"upload", film })}
-                />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {error && (
-          <div style={{
-            background:"rgba(248,113,113,.1)",
-            border:"1px solid rgba(248,113,113,.25)",
-            color:"#fca5a5",
-            borderRadius:12,
-            padding:"12px 18px",
-            marginBottom:20,
-            fontSize:14,
-          }}>
-            ⚠ {error}
-          </div>
-        )}
-
-        {loading ? (
-          // Skeleton grid
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-            {[...Array(12)].map((_, i) => (
-              <div key={i} style={{ borderRadius:14, overflow:"hidden" }}>
-                <div className="skeleton" style={{ aspectRatio:"2/3", width:"100%" }} />
-                <div style={{ background:"#111715", padding:12, display:"flex", flexDirection:"column", gap:8 }}>
-                  <div className="skeleton" style={{ height:12, width:"70%" }} />
-                  <div className="skeleton" style={{ height:10, width:"35%" }} />
+            {!loading && !error && !search && personalizedFeed.length > 0 && (
+              <section style={{ marginBottom: 24 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                  <h3 style={{ fontSize: 16, margin: 0 }}>✨ Per Te</h3>
                 </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+                  {personalizedFeed.map((film, i) => (
+                    <FilmCard
+                      key={`feed-${film.filmId}`}
+                      film={film}
+                      imdb={imdbMap[film.filmId]}
+                      delay={i * 35}
+                      pathToQuery={() => pathToQuery(film.phath)}
+                      onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                      onEdit={() => setModal({ type: "form", film: { ...film } })}
+                      onUpload={() => setModal({ type: "upload", film })}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {!loading && !error && !search && watchlistFilms.length > 0 && (
+              <section className="mb-6">
+                <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
+                  <h3 style={{ fontSize: 16, margin: 0 }}>📌 Watchlist</h3>
+                  <p style={{ fontSize: 11, color: "rgba(255,255,255,.4)", margin: 0 }}>
+                    I film che hai salvato per dopo
+                  </p>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+                  {watchlistFilms.map((film, i) => (
+                    <FilmCard
+                      key={`watchlist-${film.filmId}`}
+                      film={film}
+                      imdb={imdbMap[film.filmId]}
+                      delay={i * 35}
+                      pathToQuery={() => pathToQuery(film.phath)}
+                      onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                      onEdit={() => setModal({ type: "form", film: { ...film } })}
+                      onUpload={() => setModal({ type: "upload", film })}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {error && (
+              <div style={{
+                background: "rgba(248,113,113,.1)",
+                border: "1px solid rgba(248,113,113,.25)",
+                color: "#fca5a5",
+                borderRadius: 12,
+                padding: "12px 18px",
+                marginBottom: 20,
+                fontSize: 14,
+              }}>
+                ⚠ {error}
               </div>
-            ))}
-          </div>
+            )}
 
-        ) : visible.length === 0 ? (
-          // Empty state
-          <div style={{ textAlign:"center", padding:"80px 0", color:"rgba(255,255,255,.2)" }}>
-            <div style={{ fontSize:48, marginBottom:14 }}>🎬</div>
-            <p style={{ fontSize:17, fontWeight:600, marginBottom:6 }}>
-              {search ? "Nessun risultato" : "Nessun film nel database"}
-            </p>
-            <p style={{ fontSize:13 }}>
-              {search ? "Prova un altro termine" : 'Clicca "Aggiungi" per iniziare'}
-            </p>
-          </div>
+            {loading ? (
+              // Skeleton grid
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
+                {[...Array(12)].map((_, i) => (
+                  <div key={i} style={{ borderRadius: 14, overflow: "hidden" }}>
+                    <div className="skeleton" style={{ aspectRatio: "2/3", width: "100%" }} />
+                    <div style={{ background: "#111715", padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                      <div className="skeleton" style={{ height: 12, width: "70%" }} />
+                      <div className="skeleton" style={{ height: 10, width: "35%" }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-        ) : (
-          // Film grid
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4">
-            {visible.map((film, i) => (
-              <FilmCard
-                key={film.filmId}
-                film={film}
-                imdb={imdbMap[film.filmId]}
-                delay={i * 35}
-                pathToQuery={() => pathToQuery(film.phath)}
-                onView={()   => setModal({ type:"view",   film, imdb: imdbMap[film.filmId] })}
-                onEdit={()   => setModal({ type:"form",   film: { ...film } })}
-                onUpload={()  => setModal({ type:"upload", film })}
-              />
-            ))}
-          </div>
-        )}
+            ) : visible.length === 0 ? (
+              // Empty state
+              <div style={{ textAlign: "center", padding: "80px 0", color: "rgba(255,255,255,.2)" }}>
+                <div style={{ fontSize: 48, marginBottom: 14 }}>🎬</div>
+                <p style={{ fontSize: 17, fontWeight: 600, marginBottom: 6 }}>
+                  {search ? "Nessun risultato" : "Nessun film nel database"}
+                </p>
+                <p style={{ fontSize: 13 }}>
+                  {search ? "Prova un altro termine" : 'Clicca "Aggiungi" per iniziare'}
+                </p>
+              </div>
+
+            ) : (
+              // Film grid
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+                {visible.map((film, i) => (
+                  <FilmCard
+                    key={film.filmId}
+                    film={film}
+                    imdb={imdbMap[film.filmId]}
+                    delay={i * 35}
+                    pathToQuery={() => pathToQuery(film.phath)}
+                    onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                    onEdit={() => setModal({ type: "form", film: { ...film } })}
+                    onUpload={() => setModal({ type: "upload", film })}
+                  />
+                ))}
+              </div>
+            )}
           </>
         )}
       </main>
@@ -415,8 +412,8 @@ export default function FilmApp({ onLogout }) {
               film={modal.film}
               imdb={modal.imdb}
               onClose={() => setModal(null)}
-              onEdit={() => setModal({ type:"form", film: { ...modal.film } })}
-              onUpload={() => setModal({ type:"upload", film: modal.film })}
+              onEdit={() => setModal({ type: "form", film: { ...modal.film } })}
+              onUpload={() => setModal({ type: "upload", film: modal.film })}
               onOpenStreaming={() => {
                 setModal(null);
                 setStreaming({ film: modal.film, imdb: modal.imdb });
