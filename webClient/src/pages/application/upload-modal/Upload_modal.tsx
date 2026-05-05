@@ -73,7 +73,7 @@ export default function UploadModal({
   UPLOAD_API,
   getToken,
 }: {
-  film: { filmId: number | string; phath: string; episodes?: any[]; [k: string]: unknown };
+  film: { filmId: number | string; phath: string; episodes?: any[];[k: string]: unknown };
   onClose: () => void;
   onDone: () => void;
   UPLOAD_API: string;
@@ -125,8 +125,8 @@ export default function UploadModal({
   const targetFilename = isSerie
     ? ""
     : film.phath
-    ? String(film.phath).split(/[/\\]/).pop() ?? ""
-    : "";
+      ? String(film.phath).split(/[/\\]/).pop() ?? ""
+      : "";
 
   const fileSize = file
     ? file.size > 1024 * 1024 * 1024
@@ -170,7 +170,7 @@ export default function UploadModal({
         const payload = await res.json().catch(() => ({}));
         if (!res.ok || payload?.success === false) {
           throw new Error(
-            payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTP ${res.status})`
+            payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTPS: ${res.status})`
           );
         }
 

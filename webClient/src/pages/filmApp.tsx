@@ -300,7 +300,7 @@ export default function FilmApp({ onLogout }) {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                   <h3 style={{ fontSize: 16, margin: 0 }}>✨ Per Te</h3>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                   {personalizedFeed.map((film, i) => (
                     <FilmCard
                       key={`feed-${film.filmId}`}
@@ -325,7 +325,7 @@ export default function FilmApp({ onLogout }) {
                     I film che hai salvato per dopo
                   </p>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                   {watchlistFilms.map((film, i) => (
                     <FilmCard
                       key={`watchlist-${film.filmId}`}
@@ -384,7 +384,7 @@ export default function FilmApp({ onLogout }) {
 
             ) : (
               // Film grid
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(25%,1fr))", gap: 18 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                 {visible.map((film, i) => (
                   <FilmCard
                     key={film.filmId}

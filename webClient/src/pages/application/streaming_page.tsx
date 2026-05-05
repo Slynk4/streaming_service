@@ -22,7 +22,7 @@ function StreamingPage({
   onWatchProgress,
   onWatchEnded,
   onUpload,
-} : {
+}: {
   film: any,
   imdb: any,
   pathToQuery: any,
@@ -32,21 +32,21 @@ function StreamingPage({
   onWatchEnded: (encodedSeconds: number) => void,
   onUpload: () => void,
 }) {
-  const isSerie  = !!film?.isSerie;
+  const isSerie = !!film?.isSerie;
   const episodes: any[] = Array.isArray(film?.episodes) ? film.episodes : [];
 
   // Decode saved position
   const savedEncoded = Number(film?.durataVista || 0);
   const { epIndex: savedEpIndex, seconds: savedSeconds } = decodeProgress(savedEncoded);
 
-  const title    = imdb?.["#TITLE"] ?? pathToQuery(film.phath);
-  const year     = imdb?.["#YEAR"]  ?? "—";
-  const poster   = imdb?.["#IMG_POSTER"] ?? imdb?.["#IMG"] ?? null;
-  const rank     = imdb?.["#RANK"]  ?? null;
-  const actors   = imdb?.["#ACTORS"] ?? null;
-  const aka      = imdb?.["#AKA"]   ?? null;
-  const imdbId   = imdb?.["#IMDB_ID"] ?? null;
-  const genre    = film?.genere ?? null;
+  const title = imdb?.["#TITLE"] ?? pathToQuery(film.phath);
+  const year = imdb?.["#YEAR"] ?? "—";
+  const poster = imdb?.["#IMG_POSTER"] ?? imdb?.["#IMG"] ?? null;
+  const rank = imdb?.["#RANK"] ?? null;
+  const actors = imdb?.["#ACTORS"] ?? null;
+  const aka = imdb?.["#AKA"] ?? null;
+  const imdbId = imdb?.["#IMDB_ID"] ?? null;
+  const genre = film?.genere ?? null;
 
   const durationMinutes = Number(film?.durataFilm || 0);
 
@@ -60,7 +60,7 @@ function StreamingPage({
     if (isSerie) {
       setCurrentEpIdx(Math.min(savedEpIndex, Math.max(0, episodes.length - 1)));
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [film?.filmId]);
 
   const currentEp = isSerie ? episodes[currentEpIdx] ?? null : null;
@@ -70,19 +70,19 @@ function StreamingPage({
     ? (currentEpIdx === savedEpIndex ? savedSeconds : 0)
     : Number(film?.durataVista || 0);
   const watchedMinutes = Math.floor(watchedSeconds / 60);
-  const resumeSeconds  = Math.max(0, watchedSeconds);
-  const watchProgress  = durationMinutes > 0
+  const resumeSeconds = Math.max(0, watchedSeconds);
+  const watchProgress = durationMinutes > 0
     ? Math.max(0, Math.min(100, Math.round((watchedMinutes / durationMinutes) * 100)))
     : 0;
 
-  const lastSentRef  = useRef(0);
-  const videoRef     = useRef<HTMLVideoElement | null>(null);
+  const lastSentRef = useRef(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const hasSeekedRef = useRef(false);
 
   const [useMp4Fallback, setUseMp4Fallback] = useState(false);
-  const [buffering,  setBuffering]  = useState(true);
-  const [errorMsg,   setErrorMsg]   = useState<string | null>(null);
-  const [infoMsg,    setInfoMsg]    = useState<string | null>(null);
+  const [buffering, setBuffering] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [resolvedHlsUrl, setResolvedHlsUrl] = useState<string | null>(null);
 
   // ── URL resolution ────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ function StreamingPage({
     if (film?.hlsPath) return `http://localhost${String(film.hlsPath)}`;
     const fileName = String(film?.phath || "");
     const replaced = fileName.replace(/\.[^/.]+$/, ".m3u8");
-    const hlsName  = replaced === fileName ? `${fileName}.m3u8` : replaced;
+    const hlsName = replaced === fileName ? `${fileName}.m3u8` : replaced;
     return `http://localhost/uploads/films/${encodeURIComponent(hlsName)}`;
   }, [isSerie, currentEp, film?.hlsPath, film?.hlsUrl, film?.phath]);
 
@@ -117,8 +117,8 @@ function StreamingPage({
     setInfoMsg(null);
     setResolvedHlsUrl(null);
     hasSeekedRef.current = false;
-    lastSentRef.current  = 0;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    lastSentRef.current = 0;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [film?.filmId, currentEpIdx]);
 
   // ── HLS URL resolver ──────────────────────────────────────────────────────
@@ -146,23 +146,23 @@ function StreamingPage({
         // Serie episode
         return [
           currentEp.hlsUrl,
-          currentEp.hlsPath ? `http://localhost${currentEp.hlsPath}` : null,
+          currentEp.hlsPath ? `https://streamingapi.slynk.org/${currentEp.hlsPath}` : null,
         ].filter(Boolean) as string[];
       }
       // Film
-      const original   = String(film?.phath || "");
-      const base       = original.replace(/\.[^/.]+$/, "");
-      const extR       = original.replace(/\.[^/.]+$/, ".m3u8");
-      const hlsName    = extR === original ? `${original}.m3u8` : extR;
+      const original = String(film?.phath || "");
+      const base = original.replace(/\.[^/.]+$/, "");
+      const extR = original.replace(/\.[^/.]+$/, ".m3u8");
+      const hlsName = extR === original ? `${original}.m3u8` : extR;
       const normalized = base.replace(/\s+/g, "-");
       const underscored = base.replace(/\s+/g, "_");
       return Array.from(new Set([
-        film?.hlsUrl  ? String(film.hlsUrl)  : null,
-        film?.hlsPath ? `http://localhost${String(film.hlsPath)}` : null,
-        `http://localhost/uploads/films/${encodeURIComponent(hlsName)}`,
-        `http://localhost/uploads/films/${encodeURIComponent(normalized)}/${encodeURIComponent(normalized)}.m3u8`,
-        `http://localhost/uploads/films/${encodeURIComponent(underscored)}/${encodeURIComponent(underscored)}.m3u8`,
-        `http://localhost/uploads/films/${encodeURIComponent(base)}/${encodeURIComponent(hlsName)}`,
+        film?.hlsUrl ? String(film.hlsUrl) : null,
+        film?.hlsPath ? `https://streamingapi.slynk.org${String(film.hlsPath)}` : null,
+        `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(hlsName)}`,
+        `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(normalized)}/${encodeURIComponent(normalized)}.m3u8`,
+        `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(underscored)}/${encodeURIComponent(underscored)}.m3u8`,
+        `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(base)}/${encodeURIComponent(hlsName)}`,
       ].filter(Boolean) as string[]));
     };
 
@@ -181,7 +181,7 @@ function StreamingPage({
 
     resolve();
     return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     film?.hlsPath, film?.hlsUrl, film?.phath,
     currentEp?.hlsPath, currentEp?.hlsUrl,
@@ -213,9 +213,9 @@ function StreamingPage({
     if (!video) return;
     let cancelled = false;
 
-    const tryAutoplay = () => video.play().catch(() => {});
+    const tryAutoplay = () => video.play().catch(() => { });
 
-    const onLoadedData     = () => { if (!cancelled) { setBuffering(false); setErrorMsg(null); tryAutoplay(); } };
+    const onLoadedData = () => { if (!cancelled) { setBuffering(false); setErrorMsg(null); tryAutoplay(); } };
     const onLoadedMetadata = () => {
       if (cancelled || hasSeekedRef.current || resumeSeconds <= 0) return;
       const dur = Number(video.duration || 0);
@@ -224,19 +224,19 @@ function StreamingPage({
         hasSeekedRef.current = true;
       }
     };
-    const onWaiting  = () => { if (!cancelled) setBuffering(true); };
-    const onPlaying  = () => { if (!cancelled) setBuffering(false); };
+    const onWaiting = () => { if (!cancelled) setBuffering(true); };
+    const onPlaying = () => { if (!cancelled) setBuffering(false); };
     const onNativeError = () => {
       if (cancelled) return;
       if (!useMp4Fallback) { setErrorMsg("HLS non disponibile. Puoi usare il fallback MP4 (più lento)."); return; }
       setErrorMsg("Impossibile riprodurre il video.");
     };
 
-    video.addEventListener("loadeddata",     onLoadedData);
+    video.addEventListener("loadeddata", onLoadedData);
     video.addEventListener("loadedmetadata", onLoadedMetadata);
-    video.addEventListener("waiting",        onWaiting);
-    video.addEventListener("playing",        onPlaying);
-    video.addEventListener("error",          onNativeError);
+    video.addEventListener("waiting", onWaiting);
+    video.addEventListener("playing", onPlaying);
+    video.addEventListener("error", onNativeError);
 
     if (!useMp4Fallback && video.canPlayType("application/vnd.apple.mpegurl")) {
       video.src = streamUrl;
@@ -256,11 +256,11 @@ function StreamingPage({
       hls.attachMedia(video);
       return () => {
         cancelled = true;
-        video.removeEventListener("loadeddata",     onLoadedData);
+        video.removeEventListener("loadeddata", onLoadedData);
         video.removeEventListener("loadedmetadata", onLoadedMetadata);
-        video.removeEventListener("waiting",        onWaiting);
-        video.removeEventListener("playing",        onPlaying);
-        video.removeEventListener("error",          onNativeError);
+        video.removeEventListener("waiting", onWaiting);
+        video.removeEventListener("playing", onPlaying);
+        video.removeEventListener("error", onNativeError);
         hls.destroy();
       };
     } else {
@@ -272,11 +272,11 @@ function StreamingPage({
       video.pause();
       video.removeAttribute("src");
       video.load();
-      video.removeEventListener("loadeddata",     onLoadedData);
+      video.removeEventListener("loadeddata", onLoadedData);
       video.removeEventListener("loadedmetadata", onLoadedMetadata);
-      video.removeEventListener("waiting",        onWaiting);
-      video.removeEventListener("playing",        onPlaying);
-      video.removeEventListener("error",          onNativeError);
+      video.removeEventListener("waiting", onWaiting);
+      video.removeEventListener("playing", onPlaying);
+      video.removeEventListener("error", onNativeError);
     };
   }, [mp4Url, resumeSeconds, streamUrl, useMp4Fallback]);
 
