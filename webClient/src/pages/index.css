@@ -791,6 +791,11 @@ html {
     gap: 12px !important;
   }
 
+  /* Film card: hide genre on small screens */
+  .film-card-genre {
+    display: none !important;
+  }
+
   /* Main padding reduced on phone */
   .app-main {
     padding: 14px !important;
