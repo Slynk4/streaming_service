@@ -2,8 +2,16 @@
 
 function buildPublicBaseUrl(): string
 {
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'];
+    // Detect HTTPS even when behind a reverse proxy / CDN that terminates TLS
+    // and forwards plain HTTP to PHP (Cloudflare, Apache mod_proxy, etc.).
+    $fwdProto = $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '';
+    $cfVisitor = $_SERVER['HTTP_CF_VISITOR'] ?? '';
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strcasecmp($fwdProto, 'https') === 0
+        || stripos($cfVisitor, '"scheme":"https"') !== false
+        || ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443);
+    $scheme = $isHttps ? 'https' : 'http';
+    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     return $scheme . '://' . $host . '/';
 }
 
