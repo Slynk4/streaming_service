@@ -324,7 +324,23 @@ if (!is_dir($filmDirPath) && !mkdir($filmDirPath, 0755, true)) {
     jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella del film/serie.']);
 }
 
-$destPath = $filmDirPath . $unique;
+// For series each episode gets its own sub-folder named after the episode
+// (sanitised), mirroring the per-film layout. Films keep the existing layout.
+//   uploads/films/{serie_name}/{episode_basename}/{episode.mp4}
+//   uploads/films/{serie_name}/{episode_basename}/{episode.m3u8}
+if ($isSerie) {
+    $episodeDirName = buildFilmDirName($unique);
+    $episodeDirPath = $filmDirPath . $episodeDirName . '/';
+    $publicEpisodeDir = $publicFilmDir . rawurlencode($episodeDirName) . '/';
+    if (!is_dir($episodeDirPath) && !mkdir($episodeDirPath, 0755, true)) {
+        jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella dell\'episodio.']);
+    }
+} else {
+    $episodeDirPath   = $filmDirPath;
+    $publicEpisodeDir = $publicFilmDir;
+}
+
+$destPath = $episodeDirPath . $unique;
 
 // ── MIME validation — only on chunk 0 (or single-file upload) ────────────────
 // For subsequent chunks the blob has no meaningful MIME, so skip the check.
@@ -363,9 +379,9 @@ if (!$isChunked) {
 
     // Trigger HLS
     $hlsFilename         = buildHlsFilename($unique);
-    $hlsPlaylistPath     = $filmDirPath . $hlsFilename;
+    $hlsPlaylistPath     = $episodeDirPath . $hlsFilename;
     $segmentBase         = pathinfo($hlsFilename, PATHINFO_FILENAME) . '_%03d.ts';
-    $hlsSegmentPatternPath = $filmDirPath . $segmentBase;
+    $hlsSegmentPatternPath = $episodeDirPath . $segmentBase;
 
     [$hlsOk, $hlsError] = startHlsTranscodeInBackground($destPath, $hlsPlaylistPath, $hlsSegmentPatternPath);
     if (!$hlsOk) {
@@ -385,9 +401,9 @@ if (!$isChunked) {
             'film_dir'      => $filmDirName,
             'is_serie'      => $isSerie,
             'serie_name'    => $isSerie ? $filmDirName : null,
-            'path'          => $publicFilmDir . rawurlencode($unique),
+            'path'          => $publicEpisodeDir . rawurlencode($unique),
             'hls_filename'  => $hlsFilename,
-            'hls_path'      => $publicFilmDir . rawurlencode($hlsFilename),
+            'hls_path'      => $publicEpisodeDir . rawurlencode($hlsFilename),
             'hls_uploaded'  => false,
             'hls_status'    => 'processing',
             'size_bytes'    => $file['size'],
@@ -479,9 +495,9 @@ if ($totalSize === false || $totalSize > MAX_TOTAL) {
 // ── Trigger HLS transcode ─────────────────────────────────────────────────────
 
 $hlsFilename           = buildHlsFilename($unique);
-$hlsPlaylistPath       = $filmDirPath . $hlsFilename;
+$hlsPlaylistPath       = $episodeDirPath . $hlsFilename;
 $segmentBase           = pathinfo($hlsFilename, PATHINFO_FILENAME) . '_%03d.ts';
-$hlsSegmentPatternPath = $filmDirPath . $segmentBase;
+$hlsSegmentPatternPath = $episodeDirPath . $segmentBase;
 
 [$hlsOk, $hlsError] = startHlsTranscodeInBackground($destPath, $hlsPlaylistPath, $hlsSegmentPatternPath);
 if (!$hlsOk) {
@@ -502,9 +518,9 @@ jsonResponse(202, [
         'film_dir'      => $filmDirName,
         'is_serie'      => $isSerie,
         'serie_name'    => $isSerie ? $filmDirName : null,
-        'path'          => $publicFilmDir . rawurlencode($unique),
+        'path'          => $publicEpisodeDir . rawurlencode($unique),
         'hls_filename'  => $hlsFilename,
-        'hls_path'      => $publicFilmDir . rawurlencode($hlsFilename),
+        'hls_path'      => $publicEpisodeDir . rawurlencode($hlsFilename),
         'hls_uploaded'  => false,
         'hls_status'    => 'processing',
         'size_bytes'    => $totalSize,

@@ -4,7 +4,7 @@ function buildPublicBaseUrl(): string
 {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'];
-    return $scheme . '://' . $host;
+    return $scheme . '://' . $host . '/';
 }
 
 function buildHlsFilename(string $fileName): string
@@ -93,21 +93,66 @@ function buildEpisodesArray(string $serieDir, string $serieDirName, string $base
     }
 
     $episodes = [];
-    foreach ($files as $file) {
-        if ($file === '.' || $file === '..') continue;
-        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+
+    // New layout: each episode lives in its own sub-folder
+    //   {serieDir}/{episodeDir}/{episode.mp4}
+    //   {serieDir}/{episodeDir}/{episode.m3u8}
+    // Legacy layout: flat files directly under {serieDir}/{episode.mp4}.
+    // Both are supported for backward compatibility.
+    foreach ($files as $entry) {
+        if ($entry === '.' || $entry === '..') continue;
+
+        $entryFullPath = $serieDir . $entry;
+
+        if (is_dir($entryFullPath)) {
+            // ── New layout: scan the episode sub-folder for the video file ──
+            $epDirPath = $entryFullPath . '/';
+            $epFiles   = scandir($epDirPath);
+            if ($epFiles === false) continue;
+
+            $videoFile = null;
+            foreach ($epFiles as $f) {
+                if ($f === '.' || $f === '..') continue;
+                $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+                if (in_array($ext, $videoExts, true)) {
+                    $videoFile = $f;
+                    break;
+                }
+            }
+            if ($videoFile === null) continue;
+
+            $hlsName     = buildHlsFilename($videoFile);
+            $hlsUploaded = file_exists($epDirPath . $hlsName);
+
+            $hlsRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($entry) . '/' . rawurlencode($hlsName);
+            $srcRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($entry) . '/' . rawurlencode($videoFile);
+
+            $episodes[] = [
+                'filename'    => $videoFile,
+                'episodeNum'  => extractEpisodeNumber($videoFile),
+                'sourcePath'  => $srcRelPath,
+                'sourceUrl'   => $baseUrl . $srcRelPath,
+                'hlsFilename' => $hlsName,
+                'hlsPath'     => $hlsRelPath,
+                'hlsUrl'      => $baseUrl . $hlsRelPath,
+                'hlsUploaded' => $hlsUploaded,
+            ];
+            continue;
+        }
+
+        // ── Legacy flat layout ──
+        $ext = strtolower(pathinfo($entry, PATHINFO_EXTENSION));
         if (!in_array($ext, $videoExts, true)) continue;
 
-        $hlsName     = buildHlsFilename($file);
-        $hlsFullPath = $serieDir . $hlsName;
-        $hlsUploaded = file_exists($hlsFullPath);
+        $hlsName     = buildHlsFilename($entry);
+        $hlsUploaded = file_exists($serieDir . $hlsName);
 
         $hlsRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($hlsName);
-        $srcRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($file);
+        $srcRelPath  = 'uploads/films/' . rawurlencode($serieDirName) . '/' . rawurlencode($entry);
 
         $episodes[] = [
-            'filename'    => $file,
-            'episodeNum'  => extractEpisodeNumber($file),
+            'filename'    => $entry,
+            'episodeNum'  => extractEpisodeNumber($entry),
             'sourcePath'  => $srcRelPath,
             'sourceUrl'   => $baseUrl . $srcRelPath,
             'hlsFilename' => $hlsName,
