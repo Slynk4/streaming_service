@@ -92,13 +92,21 @@ function StreamingPage({
     API_BASE + String(relPath || "").replace(/^\/+/, "");
 
   // ── URL resolution ────────────────────────────────────────────────────────
+  // Layout on disk:
+  //   Film  : uploads/films/{film_dir}/{file.mp4}        + .m3u8
+  //   Serie : uploads/films/{serie}/{episode_dir}/{file} + .m3u8
+  const filmDirFromPhath = (phath: string) =>
+    phath.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9\-_]/g, "_");
+
   const mp4Url = useMemo(() => {
     if (isSerie && currentEp) {
       return currentEp.sourceUrl ?? joinApi(currentEp.sourcePath);
     }
     if (film?.sourceUrl) return String(film.sourceUrl);
     if (film?.sourcePath) return joinApi(String(film.sourcePath));
-    return joinApi(`uploads/films/${encodeURIComponent(String(film?.phath || ""))}`);
+    const fileName = String(film?.phath || "");
+    const dirName = filmDirFromPhath(fileName);
+    return joinApi(`uploads/films/${encodeURIComponent(dirName)}/${encodeURIComponent(fileName)}`);
   }, [isSerie, currentEp, film?.phath, film?.sourcePath, film?.sourceUrl]);
 
   const hlsUrl = useMemo(() => {
@@ -108,9 +116,10 @@ function StreamingPage({
     if (film?.hlsUrl) return String(film.hlsUrl);
     if (film?.hlsPath) return joinApi(String(film.hlsPath));
     const fileName = String(film?.phath || "");
+    const dirName = filmDirFromPhath(fileName);
     const replaced = fileName.replace(/\.[^/.]+$/, ".m3u8");
     const hlsName = replaced === fileName ? `${fileName}.m3u8` : replaced;
-    return joinApi(`uploads/films/${encodeURIComponent(hlsName)}`);
+    return joinApi(`uploads/films/${encodeURIComponent(dirName)}/${encodeURIComponent(hlsName)}`);
   }, [isSerie, currentEp, film?.hlsPath, film?.hlsUrl, film?.phath]);
 
   const streamUrl = useMp4Fallback ? mp4Url : (resolvedHlsUrl || hlsUrl);
@@ -398,14 +407,27 @@ function StreamingPage({
             </button>
           </div>
 
-          {/* Episode pill list */}
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          {/* Episode pill list — horizontally scrollable */}
+          <div
+            style={{
+              display: "flex",
+              flexWrap: "nowrap",
+              gap: 6,
+              overflowX: "auto",
+              overflowY: "hidden",
+              paddingBottom: 6,
+              scrollbarWidth: "thin",
+              scrollbarColor: "rgba(129,140,248,.4) transparent",
+            }}
+          >
             {episodes.map((ep: any, i: number) => (
               <button
                 key={ep.filename}
                 onClick={() => goToEpisode(i)}
+                title={ep.filename}
                 style={{
-                  padding: "5px 12px",
+                  flexShrink: 0,
+                  padding: "5px 14px",
                   borderRadius: 999,
                   fontSize: 12,
                   fontWeight: 600,
@@ -414,9 +436,10 @@ function StreamingPage({
                   color: i === currentEpIdx ? "#a5b4fc" : "rgba(255,255,255,.6)",
                   cursor: "pointer",
                   transition: "all .15s",
+                  whiteSpace: "nowrap",
                 }}
               >
-                Ep {i + 1}
+                ep{i + 1}
               </button>
             ))}
           </div>
