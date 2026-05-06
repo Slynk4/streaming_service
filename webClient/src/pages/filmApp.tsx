@@ -300,7 +300,7 @@ export default function FilmApp({ onLogout }) {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                   <h3 style={{ fontSize: 16, margin: 0 }}>✨ Per Te</h3>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
+                <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                   {personalizedFeed.map((film, i) => (
                     <FilmCard
                       key={`feed-${film.filmId}`}
@@ -309,6 +309,7 @@ export default function FilmApp({ onLogout }) {
                       delay={i * 35}
                       pathToQuery={() => pathToQuery(film.phath)}
                       onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                      onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                       onEdit={() => setModal({ type: "form", film: { ...film } })}
                       onUpload={() => setModal({ type: "upload", film })}
                     />
@@ -325,7 +326,7 @@ export default function FilmApp({ onLogout }) {
                     I film che hai salvato per dopo
                   </p>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18, marginBottom: 24 }}>
+                <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18, marginBottom: 24 }}>
                   {watchlistFilms.map((film, i) => (
                     <FilmCard
                       key={`watchlist-${film.filmId}`}
@@ -334,6 +335,7 @@ export default function FilmApp({ onLogout }) {
                       delay={i * 35}
                       pathToQuery={() => pathToQuery(film.phath)}
                       onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                      onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                       onEdit={() => setModal({ type: "form", film: { ...film } })}
                       onUpload={() => setModal({ type: "upload", film })}
                     />
@@ -384,7 +386,7 @@ export default function FilmApp({ onLogout }) {
 
             ) : (
               // Film grid
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
+              <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                 {visible.map((film, i) => (
                   <FilmCard
                     key={film.filmId}

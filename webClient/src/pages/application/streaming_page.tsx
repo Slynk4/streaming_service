@@ -50,6 +50,14 @@ function StreamingPage({
 
   const durationMinutes = Number(film?.durataFilm || 0);
 
+  // ── Mobile detection ──────────────────────────────────────────────────────
+  const [isMobile, setIsMobile] = useState(() => typeof window !== "undefined" && window.innerWidth < 600);
+  useEffect(() => {
+    const handler = () => setIsMobile(window.innerWidth < 600);
+    window.addEventListener("resize", handler);
+    return () => window.removeEventListener("resize", handler);
+  }, []);
+
   // ── Episode state ──────────────────────────────────────────────────────────
   const [currentEpIdx, setCurrentEpIdx] = useState(() =>
     isSerie ? Math.min(savedEpIndex, Math.max(0, episodes.length - 1)) : 0
@@ -308,8 +316,7 @@ function StreamingPage({
       {/* ── Info header ── */}
       <div style={{
         display: "flex",
-        justifyContent: "space-between",
-        gap: 18,
+        gap: 16,
         marginBottom: 16,
         padding: 16,
         borderRadius: 14,
@@ -318,66 +325,71 @@ function StreamingPage({
           ? `linear-gradient(90deg, rgba(8,10,14,.9) 0%, rgba(8,10,14,.72) 45%, rgba(8,10,14,.9) 100%), url("${poster}") center/cover no-repeat`
           : "linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02))",
       }}>
-        <div style={{ display: "flex", gap: 16, minWidth: 0 }}>
-          {poster ? (
-            <img src={poster} alt={title} style={{ width: 120, height: 170, objectFit: "cover", borderRadius: 10, flexShrink: 0 }} />
-          ) : (
-            <div style={{ width: 120, height: 170, borderRadius: 10, background: "rgba(255,255,255,.06)", flexShrink: 0 }} />
-          )}
-          <div style={{ minWidth: 0 }}>
-            <h2 style={{ fontSize: 26, margin: "0 0 6px 0", lineHeight: 1.2 }}>{title}</h2>
-            <p style={{ margin: 0, fontSize: 13, color: "rgba(255,255,255,.62)" }}>
-              {year} · {isSerie ? "Serie" : "Film"} #{film.filmId} {rank ? `· IMDb rank #${rank}` : ""}
-            </p>
-            {isSerie && currentEp && (
-              <p style={{ margin: "6px 0 0 0", fontSize: 13, color: "#a5b4fc", fontWeight: 600 }}>
-                Episodio {currentEpIdx + 1} — {currentEp.filename}
-              </p>
+        {/* Poster — smaller on mobile */}
+        {poster ? (
+          <img src={poster} alt={title} style={{ width: isMobile ? 70 : 100, height: isMobile ? 98 : 140, objectFit: "cover", borderRadius: 8, flexShrink: 0 }} />
+        ) : (
+          <div style={{ width: isMobile ? 70 : 100, height: isMobile ? 98 : 140, borderRadius: 8, background: "rgba(255,255,255,.06)", flexShrink: 0 }} />
+        )}
+
+        {/* Info + buttons column */}
+        <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: isMobile ? 4 : 6 }}>
+          {/* Action buttons — top, fixed max-width */}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap-reverse", alignSelf: "end", alignItems: "end" }}>
+            {isSerie && (
+              <button
+                className="btn btn-upload"
+                style={{ padding: "9px 18px", fontSize: 14, maxWidth: 400, background: "rgba(99,102,241,.18)", border: "1px solid rgba(99,102,241,.3)", color: "#a5b4fc", alignSelf: "end" }}
+                onClick={onUpload}
+              >
+                ➕ Aggiungi Episodi
+              </button>
             )}
-            {aka && (
-              <p style={{ margin: "8px 0 0 0", fontSize: 12, color: "rgba(255,255,255,.45)" }}>AKA: {aka}</p>
-            )}
-            {actors && (
-              <p style={{ margin: "8px 0 0 0", fontSize: 12, color: "rgba(255,255,255,.55)" }}>Cast: {actors}</p>
-            )}
-            <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-              {!isSerie && (
-                <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(232,115,74,.16)", color: "#f5a623" }}>
-                  Durata: {durationMinutes > 0 ? `${durationMinutes} min` : "—"}
-                </span>
-              )}
-              {isSerie && (
-                <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(99,102,241,.18)", color: "#a5b4fc" }}>
-                  {episodes.length} episod{episodes.length === 1 ? "io" : "i"}
-                </span>
-              )}
-              <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(74,222,128,.14)", color: "#86efac" }}>
-                Visto: {watchProgress}%
-              </span>
-              {genre && (
-                <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(245,166,35,.16)", color: "#f5c36b" }}>
-                  Genere: {genre}
-                </span>
-              )}
-              {imdbId && (
-                <span style={{ fontSize: 11, padding: "4px 8px", borderRadius: 999, background: "rgba(255,255,255,.08)", color: "rgba(255,255,255,.75)" }}>
-                  IMDb: {imdbId}
-                </span>
-              )}
-            </div>
+            <button className="btn btn-ghost" style={{ padding: "9px auto", fontSize: 14, maxWidth: 400, alignSelf: "end" }} onClick={onBack}> ← Libreria </button>
           </div>
-        </div>
-        <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
-          {isSerie && (
-            <button
-              className="btn btn-upload"
-              style={{ padding: "8px 14px", fontSize: 13, background: "rgba(99,102,241,.18)", border: "1px solid rgba(99,102,241,.3)", color: "#a5b4fc" }}
-              onClick={onUpload}
-            >
-              ➕ Aggiungi Episodi
-            </button>
+
+          {/* Title + meta */}
+          <h2 style={{ fontSize: isMobile ? 16 : 20, margin: 0, lineHeight: 1.2 }}>{title}</h2>
+          <p style={{ margin: 0, fontSize: 11, color: "rgba(255,255,255,.62)" }}>
+            {year} · {isSerie ? "Serie" : "Film"}{rank ? ` · IMDb #${rank}` : ""}
+          </p>
+          {!isMobile && isSerie && currentEp && (
+            <p style={{ margin: 0, fontSize: 11, color: "#a5b4fc", fontWeight: 600 }}>
+              Ep {currentEpIdx + 1} — {currentEp.filename}
+            </p>
           )}
-          <button className="btn btn-ghost" onClick={onBack}>← Torna alla libreria</button>
+          {!isMobile && aka && (
+            <p style={{ margin: 0, fontSize: 11, color: "rgba(255,255,255,.45)" }}>AKA: {aka}</p>
+          )}
+          {!isMobile && actors && (
+            <p style={{ margin: 0, fontSize: 11, color: "rgba(255,255,255,.55)" }}>Cast: {actors}</p>
+          )}
+          {/* Badges */}
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 2 }}>
+            { !isMobile && !isSerie && (
+              <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(232,115,74,.16)", color: "#f5a623" }}>
+                {durationMinutes > 0 ? `${durationMinutes} min` : "—"}
+              </span>
+            )}
+            {!isMobile && isSerie && (
+              <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(99,102,241,.18)", color: "#a5b4fc" }}>
+                {episodes.length} ep
+              </span>
+            )}
+            {!isMobile && (<span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(74,222,128,.14)", color: "#86efac" }}>
+              Visto: {watchProgress}%
+            </span>)}
+            {!isMobile && genre && (
+              <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(245,166,35,.16)", color: "#f5c36b" }}>
+                Genere: {genre}
+              </span>
+            )}
+            {!isMobile && imdbId && (
+              <span style={{ fontSize: 10, padding: "2px 7px", borderRadius: 999, background: "rgba(255,255,255,.08)", color: "rgba(255,255,255,.75)" }}>
+                IMDb: {imdbId}
+              </span>
+            )}
+          </div>
         </div>
       </div>
 
@@ -459,13 +471,12 @@ function StreamingPage({
             </button>
           </div>
 
-          {/* Episode pill list — horizontally scrollable */}
+          {/* Episode pill list — responsive grid */}
           <div
             style={{
-              marginTop: 20,
+              marginTop: 6,
               display: "grid",
-              gridTemplateColumns: "repeat(auto, auto)",
-              gridAutoRows: "auto",
+              gridTemplateColumns: "repeat(auto-fill, minmax(54px, 1fr))",
               gap: 6,
               paddingBottom: 6,
             }}
@@ -478,7 +489,7 @@ function StreamingPage({
                 style={{
                   marginBottom: "6px",
                   padding: "5px 14px",
-                  borderRadius: 999,
+                  borderRadius: 8,
                   fontSize: 12,
                   fontWeight: 600,
                   border: i === currentEpIdx ? "1px solid #818cf8" : "1px solid rgba(255,255,255,.1)",
