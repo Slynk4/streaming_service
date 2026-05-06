@@ -192,11 +192,35 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
 {
     $phath = isset($film['phath']) ? trim((string) $film['phath']) : '';
 
+    // Sanitise the phath the same way the upload modal does when constructing
+    // the series folder name. For "toradora.mp4" this yields "toradora_mp4",
+    // matching what's on disk under uploads/films/.
+    $saniName = $phath !== '' ? preg_replace('/[^a-zA-Z0-9\-_]/', '_', $phath) : '';
+    $saniName = is_string($saniName) ? trim($saniName, '_') : '';
+    $serieDir = $saniName !== '' ? $uploadDir . $saniName . '/' : '';
+
+    // Detect a series in two ways:
+    //   1. Legacy: phath has no video extension (e.g. "toradora").
+    //   2. Disk-driven: a folder uploads/films/{saniName}/ exists and contains
+    //      at least one episode-style sub-directory. This rescues entries
+    //      whose phath still ends in .mp4/.mkv/etc but were uploaded as a
+    //      series via the upload modal.
+    $isSerieByPhath = $phath !== '' && isSeriePhath($phath);
+    $isSerieByDisk = false;
+    if (!$isSerieByPhath && $serieDir !== '' && is_dir($serieDir)) {
+        $entries = scandir($serieDir);
+        if ($entries !== false) {
+            foreach ($entries as $entry) {
+                if ($entry === '.' || $entry === '..') continue;
+                if (is_dir($serieDir . $entry)) { $isSerieByDisk = true; break; }
+            }
+        }
+    }
+
     // ── Series ───────────────────────────────────────────────────────────────
-    if ($phath !== '' && isSeriePhath($phath)) {
-        $saniName   = preg_replace('/[^a-zA-Z0-9\-_]/', '_', $phath);
-        $saniName   = is_string($saniName) ? trim($saniName, '_') : 'serie';
-        $serieDir   = $uploadDir . $saniName . '/';
+    if ($isSerieByPhath || $isSerieByDisk) {
+        if ($saniName === '') $saniName = 'serie';
+        if ($serieDir === '') $serieDir = $uploadDir . $saniName . '/';
         $episodes   = buildEpisodesArray($serieDir, $saniName, $baseUrl);
         $hasUploads = count($episodes) > 0;
 
