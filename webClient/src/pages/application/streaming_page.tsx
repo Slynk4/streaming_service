@@ -158,7 +158,7 @@ function StreamingPage({
       const underscored = base.replace(/\s+/g, "_");
       return Array.from(new Set([
         film?.hlsUrl ? String(film.hlsUrl) : null,
-        film?.hlsPath ? `https://streamingapi.slynk.org${String(film.hlsPath)}` : null,
+        film?.hlsPath ? `https://streamingapi.slynk.org/${String(film.hlsPath)}` : null,
         `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(hlsName)}`,
         `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(normalized)}/${encodeURIComponent(normalized)}.m3u8`,
         `https://streamingapi.slynk.org/uploads/films/${encodeURIComponent(underscored)}/${encodeURIComponent(underscored)}.m3u8`,
