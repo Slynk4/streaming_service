@@ -321,11 +321,11 @@ export default function FilmApp({ onLogout }) {
               <section className="mb-6">
                 <div className="flex flex-wrap items-center justify-between gap-1 mb-3">
                   <h3 style={{ fontSize: 16, margin: 0 }}>📌 Watchlist</h3>
-                  <p style={{ fontSize: 11, color: "rgba(255,255,255,.4)", margin: 0 }}>
+                  <p style={{ fontSize: 11, color: "rgba(255,255,255,.4)", margin: 10 }}>
                     I film che hai salvato per dopo
                   </p>
                 </div>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18, marginBottom: 24 }}>
                   {watchlistFilms.map((film, i) => (
                     <FilmCard
                       key={`watchlist-${film.filmId}`}

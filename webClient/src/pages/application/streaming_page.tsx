@@ -381,71 +381,6 @@ function StreamingPage({
         </div>
       </div>
 
-      {/* ── Episode navigation (series only) ── */}
-      {isSerie && episodes.length > 0 && (
-        <div style={{ marginBottom: 14 }}>
-          {/* Prev / Next buttons */}
-          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-            <button
-              className="btn btn-ghost"
-              onClick={() => goToEpisode(currentEpIdx - 1)}
-              disabled={currentEpIdx === 0}
-              style={{ opacity: currentEpIdx === 0 ? 0.3 : 1 }}
-            >
-              ← Ep precedente
-            </button>
-            <span style={{ flex: 1, textAlign: "center", fontSize: 13, color: "rgba(255,255,255,.5)" }}>
-              Episodio {currentEpIdx + 1} / {episodes.length}
-            </span>
-            <button
-              className="btn btn-ghost"
-              onClick={() => goToEpisode(currentEpIdx + 1)}
-              disabled={currentEpIdx === episodes.length - 1}
-              style={{ opacity: currentEpIdx === episodes.length - 1 ? 0.3 : 1 }}
-            >
-              Ep successivo →
-            </button>
-          </div>
-
-          {/* Episode pill list — horizontally scrollable */}
-          <div
-            style={{
-              display: "flex",
-              flexWrap: "nowrap",
-              gap: 6,
-              overflowX: "auto",
-              overflowY: "hidden",
-              paddingBottom: 6,
-              scrollbarWidth: "thin",
-              scrollbarColor: "rgba(129,140,248,.4) transparent",
-            }}
-          >
-            {episodes.map((ep: any, i: number) => (
-              <button
-                key={ep.filename}
-                onClick={() => goToEpisode(i)}
-                title={ep.filename}
-                style={{
-                  flexShrink: 0,
-                  padding: "5px 14px",
-                  borderRadius: 999,
-                  fontSize: 12,
-                  fontWeight: 600,
-                  border: i === currentEpIdx ? "1px solid #818cf8" : "1px solid rgba(255,255,255,.1)",
-                  background: i === currentEpIdx ? "rgba(99,102,241,.25)" : "rgba(255,255,255,.05)",
-                  color: i === currentEpIdx ? "#a5b4fc" : "rgba(255,255,255,.6)",
-                  cursor: "pointer",
-                  transition: "all .15s",
-                  whiteSpace: "nowrap",
-                }}
-              >
-                ep{i + 1}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* ── Video player ── */}
       <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid rgba(255,255,255,.08)", background: "#000" }}>
         {infoMsg && (
@@ -497,6 +432,70 @@ function StreamingPage({
           </div>
         )}
       </div>
+
+      {/* ── Episode navigation (series only) ── */}
+      {isSerie && episodes.length > 0 && (
+        <div style={{ marginBottom: 14, marginTop: 20, }}>
+          {/* Prev / Next buttons */}
+          <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+            <button
+              className="btn btn-ghost"
+              onClick={() => goToEpisode(currentEpIdx - 1)}
+              disabled={currentEpIdx === 0}
+              style={{ opacity: currentEpIdx === 0 ? 0.3 : 1 }}
+            >
+              ← Ep precedente
+            </button>
+            <span style={{ flex: 1, textAlign: "center", fontSize: 13, color: "rgba(255,255,255,.5)" }}>
+              Episodio {currentEpIdx + 1} / {episodes.length}
+            </span>
+            <button
+              className="btn btn-ghost"
+              onClick={() => goToEpisode(currentEpIdx + 1)}
+              disabled={currentEpIdx === episodes.length - 1}
+              style={{ opacity: currentEpIdx === episodes.length - 1 ? 0.3 : 1 }}
+            >
+              Ep successivo →
+            </button>
+          </div>
+
+          {/* Episode pill list — horizontally scrollable */}
+          <div
+            style={{
+              marginTop: 20,
+              display: "grid",
+              gridTemplateColumns: "repeat(auto, auto)",
+              gridAutoRows: "auto",
+              gap: 6,
+              paddingBottom: 6,
+            }}
+          >
+            {episodes.map((ep: any, i: number) => (
+              <button
+                key={ep.filename}
+                onClick={() => goToEpisode(i)}
+                title={ep.filename}
+                style={{
+                  marginBottom: "6px",
+                  padding: "5px 14px",
+                  borderRadius: 999,
+                  fontSize: 12,
+                  fontWeight: 600,
+                  border: i === currentEpIdx ? "1px solid #818cf8" : "1px solid rgba(255,255,255,.1)",
+                  background: i === currentEpIdx ? "rgba(99,102,241,.25)" : "rgba(255,255,255,.05)",
+                  color: i === currentEpIdx ? "#a5b4fc" : "rgba(255,255,255,.6)",
+                  cursor: "pointer",
+                  transition: "all .15s",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                ep{i + 1}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

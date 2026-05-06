@@ -32,12 +32,11 @@ function ViewModal({
   return (
     <div className="modal" style={{ maxWidth: 600, maxHeight: "90vh", overflowY: "auto" }}>
       <div style={{ display: "flex", gap: 20, padding: 24 }}>
-        <div style={{ flexShrink: 0, width: 130, aspectRatio: "2/3", borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
-          {poster
-            ? <img src={poster} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-            : <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 32, opacity: .15 }}>🎬</div>
-          }
-        </div>
+        {poster && (
+          <div style={{ flexShrink: 0, width: 130, aspectRatio: "2/3", borderRadius: 12, overflow: "hidden", background: "rgba(255,255,255,.04)" }}>
+            <img src={poster} alt={title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <p className="label" style={{ color: "#e8734a", marginBottom: 4 }}>Film #{film.filmId}</p>
           <h2 style={{ fontSize: 20, fontWeight: 700, lineHeight: 1.25, marginBottom: 4 }}>{title}</h2>
