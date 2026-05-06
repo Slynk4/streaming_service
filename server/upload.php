@@ -179,8 +179,9 @@ function reassembleChunks(string $tempDir, string $filename, int $totalChunks, s
         return [false, 'Impossibile creare il file finale.'];
     }
 
+    $tempDir = rtrim($tempDir, '/') . '/';
     for ($i = 0; $i < $totalChunks; $i++) {
-        $chunkFile = $tempDir . '/chunk_' . $i;
+        $chunkFile = $tempDir . 'chunk_' . $i;
         if (!file_exists($chunkFile)) {
             fclose($out);
             return [false, "Chunk mancante: $i di $totalChunks."];
@@ -399,7 +400,22 @@ if (!$isChunked) {
 
 // Each film/episode gets its own temp subfolder keyed by dir+filename,
 // so concurrent uploads of different films/episodes never collide.
-$tempFilmDir = TEMP_DIR . $filmDirName . '_' . pathinfo($unique, PATHINFO_FILENAME) . '/';
+// The filename portion is sanitised the same way as $filmDirName so that
+// spaces/parens/apostrophes in the requested filename never end up on disk.
+$tempFileKey = buildFilmDirName($unique);
+$tempFilmDir = TEMP_DIR . $filmDirName . '_' . $tempFileKey . '/';
+
+// Back-compat: if chunks from an earlier upload landed in the pre-series
+// temp dir (TEMP_DIR . $filmDirName . '/') keep using that one so the
+// in-flight upload can still complete. Films only — for series the legacy
+// path would mix episodes together.
+if (!$isSerie && !is_dir($tempFilmDir)) {
+    $legacyTempDir = TEMP_DIR . $filmDirName . '/';
+    if (is_dir($legacyTempDir) && glob($legacyTempDir . 'chunk_*')) {
+        $tempFilmDir = $legacyTempDir;
+    }
+}
+
 if (!is_dir($tempFilmDir) && !mkdir($tempFilmDir, 0755, true)) {
     jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella temporanea.']);
 }
