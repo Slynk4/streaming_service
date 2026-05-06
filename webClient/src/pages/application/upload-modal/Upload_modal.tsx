@@ -12,7 +12,7 @@
 import { useState, useRef, useCallback } from "react";
 import UploadDropZone from "./Upload_modal_dropzone";
 
-const CHUNK_SIZE = 90 * 1024 * 1024; // 90 MB — safely under CF's 100 MB limit
+const CHUNK_SIZE = 50 * 1024 * 1024; // 50 MB — safely under CF's 100 MB limit
 const VIDEO_EXTS = ["mp4", "mkv", "avi", "mov", "webm"];
 
 const isSeriePath = (phath: string) => {
