@@ -85,26 +85,32 @@ function StreamingPage({
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
   const [resolvedHlsUrl, setResolvedHlsUrl] = useState<string | null>(null);
 
+  // Same origin/scheme as the API. Falling back to http://localhost would be
+  // blocked as mixed content when the page is served over HTTPS.
+  const API_BASE = "https://streamingapi.slynk.org/";
+  const joinApi = (relPath: string) =>
+    API_BASE + String(relPath || "").replace(/^\/+/, "");
+
   // ── URL resolution ────────────────────────────────────────────────────────
   const mp4Url = useMemo(() => {
     if (isSerie && currentEp) {
-      return currentEp.sourceUrl ?? `http://localhost${currentEp.sourcePath}`;
+      return currentEp.sourceUrl ?? joinApi(currentEp.sourcePath);
     }
     if (film?.sourceUrl) return String(film.sourceUrl);
-    if (film?.sourcePath) return `http://localhost${String(film.sourcePath)}`;
-    return `http://localhost/uploads/films/${encodeURIComponent(String(film?.phath || ""))}`;
+    if (film?.sourcePath) return joinApi(String(film.sourcePath));
+    return joinApi(`uploads/films/${encodeURIComponent(String(film?.phath || ""))}`);
   }, [isSerie, currentEp, film?.phath, film?.sourcePath, film?.sourceUrl]);
 
   const hlsUrl = useMemo(() => {
     if (isSerie && currentEp) {
-      return currentEp.hlsUrl ?? `http://localhost${currentEp.hlsPath}`;
+      return currentEp.hlsUrl ?? joinApi(currentEp.hlsPath);
     }
     if (film?.hlsUrl) return String(film.hlsUrl);
-    if (film?.hlsPath) return `http://localhost${String(film.hlsPath)}`;
+    if (film?.hlsPath) return joinApi(String(film.hlsPath));
     const fileName = String(film?.phath || "");
     const replaced = fileName.replace(/\.[^/.]+$/, ".m3u8");
     const hlsName = replaced === fileName ? `${fileName}.m3u8` : replaced;
-    return `http://localhost/uploads/films/${encodeURIComponent(hlsName)}`;
+    return joinApi(`uploads/films/${encodeURIComponent(hlsName)}`);
   }, [isSerie, currentEp, film?.hlsPath, film?.hlsUrl, film?.phath]);
 
   const streamUrl = useMp4Fallback ? mp4Url : (resolvedHlsUrl || hlsUrl);

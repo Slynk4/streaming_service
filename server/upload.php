@@ -133,6 +133,28 @@ function startHlsTranscodeInBackground(string $inputPath, string $playlistPath, 
         return [false, 'ffmpeg non trovato nel container/server.'];
     }
 
+    // Resolve every path to an absolute one. The ffmpeg process is started
+    // detached via `nohup sh -c '…' &`, which can run with a different
+    // working directory than the PHP script. With relative paths the .ts
+    // segments and the .m3u8 playlist could land in different folders (or
+    // disappear entirely). dirname()+realpath() handles files that don't
+    // exist yet (the playlist + segments).
+    $absolutise = static function (string $p): string {
+        if ($p === '') return $p;
+        if ($p[0] === '/') return $p;
+        $dir  = dirname($p);
+        $base = basename($p);
+        $absDir = realpath($dir);
+        if ($absDir === false) {
+            $absDir = rtrim(getcwd() ?: '', '/') . '/' . $dir;
+        }
+        return rtrim($absDir, '/') . '/' . $base;
+    };
+
+    $inputPath           = $absolutise($inputPath);
+    $playlistPath        = $absolutise($playlistPath);
+    $segmentPatternPath  = $absolutise($segmentPatternPath);
+
     $ffmpegCommand = implode(' ', [
         escapeshellarg($ffmpegBin),
         '-y',
