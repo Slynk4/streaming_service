@@ -126,6 +126,21 @@ function handleListFilms(PDO $pdo): void
         }
         unset($film);
 
+        $prefStmt = $pdo->prepare("SELECT preferenze FROM utente WHERE utenteId = :id");
+        $prefStmt->execute(['id' => $authUser['utenteId']]);
+        $prefRaw = $prefStmt->fetchColumn();
+        $prefs = [];
+        if ($prefRaw) {
+            $decoded = json_decode((string) $prefRaw, true);
+            if (is_array($decoded)) $prefs = $decoded;
+        }
+        if (!empty($prefs)) {
+            usort($films, static function (array $a, array $b) use ($prefs): int {
+                return computePreferenceScore($b['genere'] ?? '', $prefs)
+                    <=> computePreferenceScore($a['genere'] ?? '', $prefs);
+            });
+        }
+
         jsonResponse(200, [
             'success' => true,
             'total'   => $total,
@@ -348,6 +363,10 @@ function handleUpdateFilm(PDO $pdo, int $filmId): void
                     'filmId' => $filmId,
                     'durataVista' => $vistaValue,
                 ]);
+
+                if ($vistaValue > 0) {
+                    updateUserPreferences($pdo, $authUser['utenteId'], $filmId);
+                }
             }
         }
 

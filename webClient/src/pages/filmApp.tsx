@@ -432,6 +432,7 @@ export default function FilmApp({ onLogout }) {
               onSave={saveFilm}
               pathToQuery={pathToQuery}   // pass the function itself, FormModal calls it internally
               IMDB_API={IMDB_API}
+              token={getToken()}
             />
           )}
 

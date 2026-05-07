@@ -313,6 +313,49 @@ function enrichFilmForStreaming(array $film, string $uploadDir, string $baseUrl)
     return $film;
 }
 
+function computePreferenceScore(string $genereStr, array $prefs): int
+{
+    if ($genereStr === '' || empty($prefs)) return 0;
+    $score = 0;
+    foreach (array_map('trim', explode(',', $genereStr)) as $g) {
+        if ($g !== '') $score += $prefs[$g] ?? 0;
+    }
+    return $score;
+}
+
+function updateUserPreferences(PDO $pdo, int $utenteId, int $filmId): void
+{
+    $stmt = $pdo->prepare(
+        "SELECT GROUP_CONCAT(g.genere SEPARATOR ',') AS generi
+         FROM categorie c
+         JOIN genere g ON g.genereId = c.genereId
+         WHERE c.filmId = :filmId"
+    );
+    $stmt->execute(['filmId' => $filmId]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row || !$row['generi']) return;
+
+    $generi = array_values(array_filter(array_map('trim', explode(',', (string) $row['generi']))));
+    if (empty($generi)) return;
+
+    $prefStmt = $pdo->prepare("SELECT preferenze FROM utente WHERE utenteId = :id");
+    $prefStmt->execute(['id' => $utenteId]);
+    $prefRaw = $prefStmt->fetchColumn();
+
+    $prefs = [];
+    if ($prefRaw) {
+        $decoded = json_decode((string) $prefRaw, true);
+        if (is_array($decoded)) $prefs = $decoded;
+    }
+
+    foreach ($generi as $genere) {
+        $prefs[$genere] = ($prefs[$genere] ?? 0) + 1;
+    }
+
+    $pdo->prepare("UPDATE utente SET preferenze = :prefs WHERE utenteId = :id")
+        ->execute(['prefs' => json_encode($prefs), 'id' => $utenteId]);
+}
+
 function deleteDirRecursive(string $dir): bool
 {
     if (!is_dir($dir)) {
