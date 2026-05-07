@@ -13,7 +13,7 @@ Il progetto è diviso in due componenti principali, sviluppati per garantire mod
 
 Per avviare l'intero progetto nel tuo ambiente di sviluppo, ti invitiamo a leggere le documentazioni specifiche per ciascun modulo. Lì troverai istruzioni dettagliate sui requisiti, l'installazione delle dipendenze e l'avvio dei server:
 
-1. [Istruzioni Backend (Server)](./server/readme.md)
+1. [Istruzioni Backend (Server)](./server/README.md)
 2. [Istruzioni Frontend (Client Web)](./webClient/README.md)
 
 ---
