@@ -33,10 +33,46 @@ Tutte le risposte sono formattate in JSON strutturato (`success`, `message`, `da
 - `POST /film.php/sync`: Scansiona la cartella degli upload e sincronizza i nuovi file video non ancora registrati nel database.
 
 ### Upload Video (`upload.php`)
-- **`POST /upload.php`:** È il cuore del sistema di ingestione video.
-  - Supporta metadati per identificare l'indice del chunk corrente (`chunk_index`), il totale dei chunk (`total_chunks`), e la destinazione (`filename`, `serie_name`).
-  - È progettato per essere idempotente: gestisce correttamente i ri-tentativi di invio dei chunk senza corrompere i dati.
-  - Al completamento dell'ultimo blocco, risponde con un codice `202 Accepted` e inizia la conversione HLS in background.
+- **`POST /upload.php`:** Endpoint principale per l'ingestione di file video. Richiede autenticazione (`Authorization: Bearer <token>`).
+
+  **Campi della richiesta (`multipart/form-data`):**
+  | Campo | Tipo | Obbligatorio | Descrizione |
+  |---|---|---|---|
+  | `film` | file | sì | Blob del chunk (o file intero) |
+  | `filename` | string | sì | Nome file finale (es. `il_padrino.mp4`) |
+  | `chunk_index` | int | no | Indice 0-based del chunk corrente |
+  | `total_chunks` | int | no | Numero totale di chunk |
+  | `chunk_size` | int | no | Dimensione nominale del chunk (informativo) |
+  | `serie_name` | string | no | Nome della serie: instrada l'episodio nella cartella della serie |
+
+  **Formati accettati:** `mp4`, `mkv`, `avi`, `mov`, `webm` — dimensione massima assemblata **10 GB**.
+
+  **Struttura delle cartelle su disco:**
+  - Film: `uploads/films/{nome_film}/{nome_film.mp4}`
+  - Serie: `uploads/films/{nome_serie}/{nome_episodio}/{episodio.mp4}`
+
+  **Comportamento:**
+  - **Upload singolo** (senza `chunk_index`/`total_chunks`): salva il file e avvia subito la transcodifica HLS → risponde `202 Accepted`.
+  - **Upload chunked**: ogni chunk intermedio viene salvato in una cartella temporanea (`uploads/tmp/`) e risponde `200 OK`. All'arrivo dell'ultimo chunk, i frammenti vengono riassemblati nel file finale e la transcodifica HLS viene avviata in background → risponde `202 Accepted`.
+  - **Idempotente**: un chunk già ricevuto viene riconosciuto e non sovrascritto; il server risponde comunque con successo.
+  - **Validazione MIME**: eseguita solo sul primo chunk (o sull'intero file in upload singolo).
+
+  **Risposta `202` (dati restituiti):**
+  ```json
+  {
+    "filename": "il_padrino.mp4",
+    "original_name": "Il Padrino.mp4",
+    "film_dir": "il_padrino",
+    "is_serie": false,
+    "serie_name": null,
+    "path": "uploads/films/il_padrino/il_padrino.mp4",
+    "hls_filename": "il_padrino.m3u8",
+    "hls_path": "uploads/films/il_padrino/il_padrino.m3u8",
+    "hls_status": "processing",
+    "size_bytes": 1234567890,
+    "mime_type": "video/mp4"
+  }
+  ```
 
 ## Requisiti di Sistema
 - **PHP** (7.4+ o 8.x)

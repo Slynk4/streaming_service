@@ -1,42 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 
-const GENRE_OPTIONS = [
-  "Action",
-  "Adventure",
-  "Animation",
-  "Biography",
-  "Comedy",
-  "Crime",
-  "Documentary",
-  "Drama",
-  "Family",
-  "Fantasy",
-  "History",
-  "Horror",
-  "Music",
-  "Mystery",
-  "Romance",
-  "Sci-Fi",
-  "Sport",
-  "Thriller",
-  "War",
-  "Western",
+const GENRE_API = "https://stream.slynk.org/filmms.php/genre";
+
+const FALLBACK_GENRES = [
+  "Action", "Adventure", "Animation", "Biography", "Comedy", "Crime",
+  "Documentary", "Drama", "Family", "Fantasy", "History", "Horror",
+  "Music", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western",
 ];
 
+function useGenreOptions(token?: string): string[] {
+  const [genres, setGenres] = useState<string[]>(FALLBACK_GENRES);
+  useEffect(() => {
+    fetch(GENRE_API, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d?.data) && d.data.length > 0) setGenres(d.data); })
+      .catch(() => {});
+  }, []);
+  return genres;
+}
 
-function FormModal({ 
-      film, 
-      onClose, 
+
+function FormModal({
+      film,
+      onClose,
       onSave,
       pathToQuery,
-      IMDB_API
+      IMDB_API,
+      token,
     } : {
       film : any,
       onClose : any,
       onSave : any,
       pathToQuery : any,
-      IMDB_API : any
+      IMDB_API : any,
+      token?: string,
     }) {
+  const GENRE_OPTIONS = useGenreOptions(token);
   const isEdit = !!film.filmId;
   const parsedExistingGenres = Array.isArray(film.generi)
     ? film.generi
