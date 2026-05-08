@@ -7,7 +7,7 @@ Benvenuti nella **Piattaforma di Streaming Web**! Questo progetto è un'applicaz
 
 Il progetto è diviso in due componenti principali, sviluppati per garantire modularità, scalabilità e performance:
 
-- **[Backend API Server](./server/readme.md):** Un'API REST solida e performante scritta in PHP. Gestisce la logica di business, l'autenticazione sicura tramite token, le operazioni sul database (CRUD per film e serie TV) e un avanzato sistema di elaborazione video in background con FFmpeg per generare i flussi HLS.
+- **[Backend API Server](./server/README.md):** Un'API REST solida e performante scritta in PHP. Gestisce la logica di business, l'autenticazione sicura tramite token, le operazioni sul database (CRUD per film e serie TV) e un avanzato sistema di elaborazione video in background con FFmpeg per generare i flussi HLS.
 - **[Frontend Web Client](./webClient/README.md):** Una Single-Page Application (SPA) reattiva e dal design accattivante, sviluppata con **React**, **TypeScript**, **Vite** e **Tailwind CSS**. Offre interfacce per il login, il player video, e una dashboard per gestire il caricamento di nuovi media.
 
 ## Come Iniziare
