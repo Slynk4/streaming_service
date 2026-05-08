@@ -1,18 +1,20 @@
-function FilmCard({ 
-        film, 
-        imdb, 
-        delay, 
-        onView, 
-        onEdit, 
+function FilmCard({
+        film,
+        imdb,
+        delay,
+        onView,
+        onEdit,
         onUpload,
+        onStream,
         pathToQuery
     } : {
-        film : any, 
-        imdb : any, 
-        delay : any, 
-        onView : any, 
-        onEdit : any, 
-        onUpload : any, 
+        film : any,
+        imdb : any,
+        delay : any,
+        onView : any,
+        onEdit : any,
+        onUpload : any,
+        onStream ?: any,
         pathToQuery : Function
     }) {
 
@@ -28,7 +30,7 @@ function FilmCard({
     const locked = !!film.uploaded;
 
     return (
-      <div className="card" style={{ animation:`fadeUp .4s ease both ${delay}ms` }} onClick={onView}>
+      <div className="card" style={{ animation:`fadeUp .4s ease both ${delay}ms` }} onClick={locked && onStream ? onStream : onView}>
         <div style={{ position:"relative", aspectRatio:"2/3", background:"rgba(255,255,255,.03)", overflow:"hidden" }}>
 
           {!loaded
@@ -85,7 +87,7 @@ function FilmCard({
             {title || "—"}
           </p>
           <p style={{ fontSize:11, color:"rgba(255,255,255,.3)" }}>{year ?? "—"}</p>
-          <p style={{ fontSize:11, color:"rgba(245,195,107,.9)", marginTop:2 }}>{genre || "Genere non impostato"}</p>
+          <p className="film-card-genre" style={{ fontSize:11, color:"rgba(245,195,107,.9)", marginTop:2 }}>{genre || "Genere non impostato"}</p>
         </div>
       </div>
     );

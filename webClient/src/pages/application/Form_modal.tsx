@@ -1,42 +1,41 @@
 import { useEffect, useRef, useState } from "react";
 
-const GENRE_OPTIONS = [
-  "Action",
-  "Adventure",
-  "Animation",
-  "Biography",
-  "Comedy",
-  "Crime",
-  "Documentary",
-  "Drama",
-  "Family",
-  "Fantasy",
-  "History",
-  "Horror",
-  "Music",
-  "Mystery",
-  "Romance",
-  "Sci-Fi",
-  "Sport",
-  "Thriller",
-  "War",
-  "Western",
+const GENRE_API = "https://stream.slynk.org/filmms.php/genre";
+
+const FALLBACK_GENRES = [
+  "Action", "Adventure", "Animation", "Biography", "Comedy", "Crime",
+  "Documentary", "Drama", "Family", "Fantasy", "History", "Horror",
+  "Music", "Mystery", "Romance", "Sci-Fi", "Sport", "Thriller", "War", "Western",
 ];
 
+function useGenreOptions(token?: string): string[] {
+  const [genres, setGenres] = useState<string[]>(FALLBACK_GENRES);
+  useEffect(() => {
+    fetch(GENRE_API, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d?.data) && d.data.length > 0) setGenres(d.data); })
+      .catch(() => {});
+  }, []);
+  return genres;
+}
 
-function FormModal({ 
-      film, 
-      onClose, 
+
+function FormModal({
+      film,
+      onClose,
       onSave,
       pathToQuery,
-      IMDB_API
+      IMDB_API,
+      token,
     } : {
       film : any,
       onClose : any,
       onSave : any,
       pathToQuery : any,
-      IMDB_API : any
+      IMDB_API : any,
+      token?: string,
     }) {
+  const GENRE_OPTIONS = useGenreOptions(token);
   const isEdit = !!film.filmId;
   const parsedExistingGenres = Array.isArray(film.generi)
     ? film.generi
@@ -103,14 +102,15 @@ function FormModal({
 
   const valid = form.phath.trim() && form.durataFilm !== "";
 
-  return (
-    <div className="modal w-full" style={{ maxWidth:460 }}>
-      <div className="flex items-center justify-between px-5 py-4" style={{ borderBottom:"1px solid rgba(255,255,255,.06)" }}>
+  window.scrollTo(0,0);
+
+  return ( <div className="modal" style={{ maxWidth:460 }}>
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", padding:"16px 22px", borderBottom:"1px solid rgba(255,255,255,.06)" }}>
         <h3 style={{ fontWeight:700, fontSize:15 }}>{isEdit ? "✏ Modifica Film" : "➕ Aggiungi Film"}</h3>
         <button onClick={onClose} style={{ background:"none", border:"none", color:"rgba(255,255,255,.3)", fontSize:22, cursor:"pointer", lineHeight:1 }}>×</button>
       </div>
 
-      <div className="flex flex-col gap-4 p-5">
+      <div style={{ padding:22, display:"flex", flexDirection:"column", gap:18 }}>
         {!isEdit && (
           <div style={{ background:"rgba(245,166,35,.08)", border:"1px solid rgba(245,166,35,.2)", borderRadius:10, padding:"10px 14px", fontSize:12, color:"rgba(245,166,35,.85)", lineHeight:1.6 }}>
             💡 Prima salva il film, poi si aprirà automaticamente il pannello per caricare il file video.
@@ -147,7 +147,7 @@ function FormModal({
 
         <div>
           <p className="label" style={{ marginBottom:6 }}>Genere</p>
-          <div className="flex flex-col sm:flex-row gap-2">
+          <div style={{ display:"flex", gap:8 }}>
             <input
               value={genreInput}
               onChange={(e) => setGenreInput(e.target.value)}
@@ -211,8 +211,8 @@ function FormModal({
         </label>
       </div>
 
-      <div className="flex flex-wrap gap-2 px-5 py-3.5" style={{ borderTop:"1px solid rgba(255,255,255,.06)" }}>
-        <button className="btn btn-primary flex-1 justify-center" onClick={() => onSave({ ...film, ...form })} disabled={!valid}>
+      <div style={{ display:"flex", gap:10, padding:"14px 22px", borderTop:"1px solid rgba(255,255,255,.06)" }}>
+        <button className="btn btn-primary" onClick={() => onSave({ ...film, ...form })} disabled={!valid} style={{ flex:1, justifyContent:"center" }}>
           {isEdit ? "💾 Salva modifiche" : "💾 Salva film"}
         </button>
         <button className="btn btn-ghost" onClick={onClose}>Annulla</button>

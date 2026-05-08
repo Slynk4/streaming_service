@@ -1,15 +1,19 @@
 <?php
 /**
- * upload.php — Chunked file upload endpoint for film video files
+ * upload.php — Chunked file upload endpoint for film/series video files
  *
  * Accepts chunked uploads from the frontend (POST multipart/form-data).
  * Each request carries one chunk of the file plus metadata:
  *
  *   film          (file)    — the raw chunk blob
- *   filename      (string)  — final target filename (e.g. "the_dark_knight.mp4")
+ *   filename      (string)  — final target filename (e.g. "the_dark_knight.mp4" or "ep01.mp4")
  *   chunk_index   (int)     — 0-based index of this chunk
  *   total_chunks  (int)     — total number of chunks
  *   chunk_size    (int)     — nominal chunk size in bytes (informational)
+ *   serie_name    (string)  — [OPTIONAL] sanitised series folder name.
+ *                             When present, the episode is saved directly into
+ *                             uploads/films/{serie_name}/{filename} instead of
+ *                             the default per-film sub-folder.
  *
  * The last chunk (chunk_index == total_chunks - 1) triggers:
  *   1. Reassembly of all temp files into the final video file
@@ -129,6 +133,28 @@ function startHlsTranscodeInBackground(string $inputPath, string $playlistPath, 
         return [false, 'ffmpeg non trovato nel container/server.'];
     }
 
+    // Resolve every path to an absolute one. The ffmpeg process is started
+    // detached via `nohup sh -c '…' &`, which can run with a different
+    // working directory than the PHP script. With relative paths the .ts
+    // segments and the .m3u8 playlist could land in different folders (or
+    // disappear entirely). dirname()+realpath() handles files that don't
+    // exist yet (the playlist + segments).
+    $absolutise = static function (string $p): string {
+        if ($p === '') return $p;
+        if ($p[0] === '/') return $p;
+        $dir  = dirname($p);
+        $base = basename($p);
+        $absDir = realpath($dir);
+        if ($absDir === false) {
+            $absDir = rtrim(getcwd() ?: '', '/') . '/' . $dir;
+        }
+        return rtrim($absDir, '/') . '/' . $base;
+    };
+
+    $inputPath           = $absolutise($inputPath);
+    $playlistPath        = $absolutise($playlistPath);
+    $segmentPatternPath  = $absolutise($segmentPatternPath);
+
     $ffmpegCommand = implode(' ', [
         escapeshellarg($ffmpegBin),
         '-y',
@@ -175,8 +201,9 @@ function reassembleChunks(string $tempDir, string $filename, int $totalChunks, s
         return [false, 'Impossibile creare il file finale.'];
     }
 
+    $tempDir = rtrim($tempDir, '/') . '/';
     for ($i = 0; $i < $totalChunks; $i++) {
-        $chunkFile = $tempDir . '/chunk_' . $i;
+        $chunkFile = $tempDir . 'chunk_' . $i;
         if (!file_exists($chunkFile)) {
             fclose($out);
             return [false, "Chunk mancante: $i di $totalChunks."];
@@ -283,6 +310,15 @@ if ($requestedName !== '') {
     $unique = strtolower(preg_replace('/[^a-z0-9\-_]/i', '_', $base)) . '_' . uniqid() . '.' . $ext;
 }
 
+// ── Serie vs Film routing ─────────────────────────────────────────────────────
+//
+// If the caller supplies `serie_name` we store the episode directly inside the
+// series folder (uploads/films/{serie_name}/{episode.mp4}) instead of creating
+// a sub-folder named after the episode file.
+
+$rawSerieName = trim($_POST['serie_name'] ?? '');
+$isSerie = $rawSerieName !== '';
+
 // ── Create directories ────────────────────────────────────────────────────────
 
 foreach ([UPLOAD_DIR, TEMP_DIR] as $dir) {
@@ -291,15 +327,42 @@ foreach ([UPLOAD_DIR, TEMP_DIR] as $dir) {
     }
 }
 
-$filmDirName    = buildFilmDirName($unique);
-$filmDirPath    = UPLOAD_DIR . $filmDirName . '/';
-$publicFilmDir  = UPLOAD_URL . rawurlencode($filmDirName) . '/';
-
-if (!is_dir($filmDirPath) && !mkdir($filmDirPath, 0755, true)) {
-    jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella del film.']);
+if ($isSerie) {
+    // Sanitise the series name exactly like buildFilmDirName does for filenames.
+    $saniSerieName = preg_replace('/[^a-zA-Z0-9\-_]/', '_', $rawSerieName);
+    if (!is_string($saniSerieName) || $saniSerieName === '') {
+        jsonResponse(422, ['success' => false, 'message' => 'serie_name non valido.']);
+    }
+    $filmDirName   = $saniSerieName;
+    $filmDirPath   = UPLOAD_DIR . $filmDirName . '/';
+    $publicFilmDir = UPLOAD_URL . rawurlencode($filmDirName) . '/';
+} else {
+    $filmDirName    = buildFilmDirName($unique);
+    $filmDirPath    = UPLOAD_DIR . $filmDirName . '/';
+    $publicFilmDir  = UPLOAD_URL . rawurlencode($filmDirName) . '/';
 }
 
-$destPath = $filmDirPath . $unique;
+if (!is_dir($filmDirPath) && !mkdir($filmDirPath, 0755, true)) {
+    jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella del film/serie.']);
+}
+
+// For series each episode gets its own sub-folder named after the episode
+// (sanitised), mirroring the per-film layout. Films keep the existing layout.
+//   uploads/films/{serie_name}/{episode_basename}/{episode.mp4}
+//   uploads/films/{serie_name}/{episode_basename}/{episode.m3u8}
+if ($isSerie) {
+    $episodeDirName = buildFilmDirName($unique);
+    $episodeDirPath = $filmDirPath . $episodeDirName . '/';
+    $publicEpisodeDir = $publicFilmDir . rawurlencode($episodeDirName) . '/';
+    if (!is_dir($episodeDirPath) && !mkdir($episodeDirPath, 0755, true)) {
+        jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella dell\'episodio.']);
+    }
+} else {
+    $episodeDirPath   = $filmDirPath;
+    $publicEpisodeDir = $publicFilmDir;
+}
+
+$destPath = $episodeDirPath . $unique;
 
 // ── MIME validation — only on chunk 0 (or single-file upload) ────────────────
 // For subsequent chunks the blob has no meaningful MIME, so skip the check.
@@ -338,9 +401,9 @@ if (!$isChunked) {
 
     // Trigger HLS
     $hlsFilename         = buildHlsFilename($unique);
-    $hlsPlaylistPath     = $filmDirPath . $hlsFilename;
+    $hlsPlaylistPath     = $episodeDirPath . $hlsFilename;
     $segmentBase         = pathinfo($hlsFilename, PATHINFO_FILENAME) . '_%03d.ts';
-    $hlsSegmentPatternPath = $filmDirPath . $segmentBase;
+    $hlsSegmentPatternPath = $episodeDirPath . $segmentBase;
 
     [$hlsOk, $hlsError] = startHlsTranscodeInBackground($destPath, $hlsPlaylistPath, $hlsSegmentPatternPath);
     if (!$hlsOk) {
@@ -358,9 +421,11 @@ if (!$isChunked) {
             'filename'      => $unique,
             'original_name' => $originalName,
             'film_dir'      => $filmDirName,
-            'path'          => $publicFilmDir . rawurlencode($unique),
+            'is_serie'      => $isSerie,
+            'serie_name'    => $isSerie ? $filmDirName : null,
+            'path'          => $publicEpisodeDir . rawurlencode($unique),
             'hls_filename'  => $hlsFilename,
-            'hls_path'      => $publicFilmDir . rawurlencode($hlsFilename),
+            'hls_path'      => $publicEpisodeDir . rawurlencode($hlsFilename),
             'hls_uploaded'  => false,
             'hls_status'    => 'processing',
             'size_bytes'    => $file['size'],
@@ -371,9 +436,24 @@ if (!$isChunked) {
 
 // ── Chunked upload ────────────────────────────────────────────────────────────
 
-// Each film gets its own temp subfolder keyed by its sanitised name,
-// so concurrent uploads of different films never collide.
-$tempFilmDir = TEMP_DIR . $filmDirName . '/';
+// Each film/episode gets its own temp subfolder keyed by dir+filename,
+// so concurrent uploads of different films/episodes never collide.
+// The filename portion is sanitised the same way as $filmDirName so that
+// spaces/parens/apostrophes in the requested filename never end up on disk.
+$tempFileKey = buildFilmDirName($unique);
+$tempFilmDir = TEMP_DIR . $filmDirName . '_' . $tempFileKey . '/';
+
+// Back-compat: if chunks from an earlier upload landed in the pre-series
+// temp dir (TEMP_DIR . $filmDirName . '/') keep using that one so the
+// in-flight upload can still complete. Films only — for series the legacy
+// path would mix episodes together.
+if (!$isSerie && !is_dir($tempFilmDir)) {
+    $legacyTempDir = TEMP_DIR . $filmDirName . '/';
+    if (is_dir($legacyTempDir) && glob($legacyTempDir . 'chunk_*')) {
+        $tempFilmDir = $legacyTempDir;
+    }
+}
+
 if (!is_dir($tempFilmDir) && !mkdir($tempFilmDir, 0755, true)) {
     jsonResponse(500, ['success' => false, 'message' => 'Impossibile creare la cartella temporanea.']);
 }
@@ -437,9 +517,9 @@ if ($totalSize === false || $totalSize > MAX_TOTAL) {
 // ── Trigger HLS transcode ─────────────────────────────────────────────────────
 
 $hlsFilename           = buildHlsFilename($unique);
-$hlsPlaylistPath       = $filmDirPath . $hlsFilename;
+$hlsPlaylistPath       = $episodeDirPath . $hlsFilename;
 $segmentBase           = pathinfo($hlsFilename, PATHINFO_FILENAME) . '_%03d.ts';
-$hlsSegmentPatternPath = $filmDirPath . $segmentBase;
+$hlsSegmentPatternPath = $episodeDirPath . $segmentBase;
 
 [$hlsOk, $hlsError] = startHlsTranscodeInBackground($destPath, $hlsPlaylistPath, $hlsSegmentPatternPath);
 if (!$hlsOk) {
@@ -458,9 +538,11 @@ jsonResponse(202, [
         'filename'      => $unique,
         'original_name' => $originalName,
         'film_dir'      => $filmDirName,
-        'path'          => $publicFilmDir . rawurlencode($unique),
+        'is_serie'      => $isSerie,
+        'serie_name'    => $isSerie ? $filmDirName : null,
+        'path'          => $publicEpisodeDir . rawurlencode($unique),
         'hls_filename'  => $hlsFilename,
-        'hls_path'      => $publicFilmDir . rawurlencode($hlsFilename),
+        'hls_path'      => $publicEpisodeDir . rawurlencode($hlsFilename),
         'hls_uploaded'  => false,
         'hls_status'    => 'processing',
         'size_bytes'    => $totalSize,

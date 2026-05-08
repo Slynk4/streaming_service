@@ -1,43 +1,21 @@
-# [SAP](https://stream.slynk.org/)
-### Streaming Entrateiment Platform
+# 🎬 Piattaforma di Streaming Web 
+# [SEP](https://stream.slynk.org/)
 
-una piattafirma di streaming dove l'utente carica i film, dalla community per la community 
+Benvenuti nella **Piattaforma di Streaming Web**! Questo progetto è un'applicazione full-stack completa progettata per la gestione e lo streaming di film e serie TV. Offre un'esperienza utente fluida e moderna, permettendo agli utenti di registrarsi, sfogliare un catalogo multimediale, caricare nuovi contenuti video (anche di grandi dimensioni tramite upload a blocchi o "chunked") e riprodurre i contenuti tramite streaming adattivo HLS (HTTP Live Streaming).
 
-il progetto è diviso in due parti [l'API](server/README.md) e il [front end](webClient/README.md)
+## Architettura del Progetto
 
-## registrazone 
+Il progetto è diviso in due componenti principali, sviluppati per garantire modularità, scalabilità e performance:
 
-- registrati con una e-mail e una passwoard nella pagina di registrazione
+- **[Backend API Server](./server/readme.md):** Un'API REST solida e performante scritta in PHP. Gestisce la logica di business, l'autenticazione sicura tramite token, le operazioni sul database (CRUD per film e serie TV) e un avanzato sistema di elaborazione video in background con FFmpeg per generare i flussi HLS.
+- **[Frontend Web Client](./webClient/README.md):** Una Single-Page Application (SPA) reattiva e dal design accattivante, sviluppata con **React**, **TypeScript**, **Vite** e **Tailwind CSS**. Offre interfacce per il login, il player video, e una dashboard per gestire il caricamento di nuovi media.
 
-- immetendo la propria e-mail e passwoard per accedere nella pagina di log-in
+## Come Iniziare
 
-## caricamento film
+Per avviare l'intero progetto nel tuo ambiente di sviluppo, ti invitiamo a leggere le documentazioni specifiche per ciascun modulo. Lì troverai istruzioni dettagliate sui requisiti, l'installazione delle dipendenze e l'avvio dei server:
 
-- cliccare sul pulsante arancione con scritto 'aggiungi'
+1. [Istruzioni Backend (Server)](./server/README.md)
+2. [Istruzioni Frontend (Client Web)](./webClient/README.md)
 
-- nella finestra appena apparsa immetere titolo, generi , durata
-
-- selezionare il film da caricare 
-
-- cliccare carica
-
-la pagina di caricamento si chiudera da sola, finito il caricamento
-
-## caricamento serie (da fare)
-
-- cliccare sul pulsante arancione con scritto 'aggiungi'
-
-- nella finestra appena apparsa immetere titolo, generi
-
-- selezionare la cartella con gli eppisodi all'interno, numerati in ordine ( es. ep_1.mp4, ep_2.mp4, etc ) 
-
-
-## pagina principale
-
-la pagina principale è divisa in tre sezioni:
-- **il feed**, film dedicati ad un utente specifico
-- **la watchlist**, lista di film che l'utente sta guardando
-- **rank**, i film in ordine di graduatoria ( ibm ) 
-
-
-
+---
+*Progettato per offrire un'esperienza di streaming premium, dal caricamento del file alla visione.*

@@ -17,6 +17,18 @@ function normalizeGenresPayload(array $body): array
     return [];
 }
 
+function handleGetGenres(PDO $pdo): void
+{
+    requireAuth($pdo);
+    try {
+        $stmt = $pdo->query("SELECT genere FROM genere ORDER BY genere ASC");
+        $genres = $stmt->fetchAll(PDO::FETCH_COLUMN);
+        jsonResponse(200, ['success' => true, 'data' => $genres]);
+    } catch (PDOException $e) {
+        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
+    }
+}
+
 function syncFilmGenres(PDO $pdo, int $filmId, array $genres): void
 {
     $normalizedGenres = array_values(array_unique(array_filter(array_map(
