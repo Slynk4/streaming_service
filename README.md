@@ -1,4 +1,5 @@
-# 🎬 Piattaforma di Streaming Web
+# 🎬 Piattaforma di Streaming Web 
+# [SEP](https://stream.slynk.org/)
 
 Benvenuti nella **Piattaforma di Streaming Web**! Questo progetto è un'applicazione full-stack completa progettata per la gestione e lo streaming di film e serie TV. Offre un'esperienza utente fluida e moderna, permettendo agli utenti di registrarsi, sfogliare un catalogo multimediale, caricare nuovi contenuti video (anche di grandi dimensioni tramite upload a blocchi o "chunked") e riprodurre i contenuti tramite streaming adattivo HLS (HTTP Live Streaming).
 
