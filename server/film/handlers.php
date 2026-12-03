@@ -40,7 +40,8 @@ function handleSyncFilms(PDO $pdo): void
 
             $found = false;
             foreach ($existing as $ex) {
-                if (basename($ex) === $phathName || $ex === $phathName) {
+                // also match the folder created for an upload: dandadan.mp4 -> dandadan_mp4
+                if (basename($ex) === $phathName || $ex === $phathName || buildFilmDirName(basename($ex)) === $phathName) {
                     $found = true;
                     break;
                 }

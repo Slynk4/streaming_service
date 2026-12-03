@@ -207,9 +207,9 @@ test('film delete removes files; sync inserts new entries', async () => {
   const a = await app(db, { uploadRoot: root });
   let res = await a.inject({ method: 'POST', url: '/film.php/sync', headers: AUTH });
   assert.equal(res.statusCode, 200);
-  assert.equal(json(res).meta.added, 2); // Old (dir != Old.mp4) + new.mp4; NewFilm known by basename
+  assert.equal(json(res).meta.added, 1); // new.mp4 only: Old is the upload dir of Old.mp4, NewFilm known by basename
   const ins = db.calls.filter((c) => c.sql.startsWith('INSERT INTO film'));
-  assert.deepEqual(ins.map((c) => c.params), [['Old'], ['new.mp4']]);
+  assert.deepEqual(ins.map((c) => c.params), [['new.mp4']]);
 
   res = await a.inject({ method: 'DELETE', url: '/film.php/7', headers: AUTH });
   assert.equal(res.statusCode, 200);
