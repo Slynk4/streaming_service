@@ -25,6 +25,15 @@ const isSeriePath = (phath: string) => {
   return ext === "" || !VIDEO_EXTS.includes(ext);
 };
 
+/** Episode identity on the server: ep_15.mp4 is stored in the folder ep_15/ (same rule as the backend). */
+const epKey = (name: string) =>
+  (name.replace(/\.[^.\/\\]+$/, "").replace(/[^a-zA-Z0-9\-_]/g, "_") || "film").toLowerCase();
+/** Folder name of an episode from its sourcePath: uploads/films/<serie>/<episode>/<file> */
+const epDirOf = (ep: any): string | null => {
+  const parts = String(ep?.sourcePath ?? "").split("/");
+  return parts.length >= 5 ? decodeURIComponent(parts[3]).toLowerCase() : null;
+};
+
 /** Extract episode number from a filename for sorting (matches PHP logic). */
 const extractEpNum = (name: string): number => {
   let m: RegExpMatchArray | null;
@@ -80,7 +89,7 @@ export default function UploadModal({
 }: {
   film: { filmId: number | string; phath: string; episodes?: any[];[k: string]: unknown };
   onClose: () => void;
-  onDone: (uploadedCount?: number) => void;
+  onDone: (uploadedCount?: number, skippedCount?: number) => void;
   UPLOAD_API: string;
   getToken: () => string;
 }) {
@@ -126,6 +135,13 @@ export default function UploadModal({
       : []
   );
 
+  /** Episode folders already on the server: the same episode under another file name counts as a duplicate. */
+  const existingEpDirs = new Set<string>(
+    Array.isArray(film.episodes) ? film.episodes.map(epDirOf).filter(Boolean) as string[] : []
+  );
+  const isKnownEpisode = (f: File, names: Set<string> = existingEpNames, dirs: Set<string> = existingEpDirs) =>
+    names.has(f.name.toLowerCase()) || dirs.has(epKey(f.name));
+
   /** Derive the target filename exactly like Upload_modal_chunked did. */
   const targetFilename = isSerie
     ? ""
@@ -159,12 +175,12 @@ export default function UploadModal({
         const blob = targetFile.slice(start, end);
 
         const fd = new FormData();
-        fd.append("film", blob, targetFile.name);
         fd.append("filename", filenameOverride || targetFile.name);
         fd.append("chunk_index", String(i));
         fd.append("total_chunks", String(total));
         fd.append("chunk_size", String(CHUNK_SIZE));
         for (const [k, v] of Object.entries(extraFields)) fd.append(k, v);
+        fd.append("film", blob, targetFile.name);
 
         // Retry each chunk on its own (network error, timeout, 5xx/524). The server already keeps the
         // chunks it has, so a retry only re-sends this one.
@@ -182,6 +198,9 @@ export default function UploadModal({
             const payload = await res.json().catch(() => ({}));
             // 409 on a retry: the first attempt did land (its response got lost) -> treat as done
             if (res.status === 409 && attempt > 0) break;
+            if (res.status === 409 && i === 0) {
+              throw Object.assign(new Error(payload?.errors?.[0] ?? payload?.message ?? "File già presente"), { fatal: true, duplicate: true });
+            }
             if (!res.ok || payload?.success === false) {
               const msg = payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTP ${res.status})`;
               if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
@@ -191,6 +210,7 @@ export default function UploadModal({
             }
             break;
           } catch (e: any) {
+            if (e?.duplicate) throw e;
             if (e?.fatal || attempt >= CHUNK_RETRIES) {
               throw new Error(e?.name === "AbortError" ? `Timeout sul chunk ${i + 1}/${total}` : (e?.message || "Errore di rete"));
             }
@@ -222,10 +242,10 @@ export default function UploadModal({
           setTimeout(() => onDone(1), 600);
         }
       });
-    } catch (e: unknown) {
+    } catch (e: any) {
       if (!abortRef.current) {
         setStatus("error");
-        setErrorMsg(e instanceof Error ? e.message : "Errore sconosciuto");
+        setErrorMsg(e?.duplicate ? "Questo file è già sul server: caricamento saltato." : (e instanceof Error ? e.message : "Errore sconosciuto"));
       }
     }
   }, [file, targetFilename, uploadFileChunked, onDone]);
@@ -237,15 +257,32 @@ export default function UploadModal({
     setStatus("uploading");
     setErrorMsg("");
 
-    // Sort episodes and filter out already-uploaded ones.
+    // Ask the server what it has right now (the list loaded with the page can be stale),
+    // then drop every file that is already there: duplicates are never sent.
+    const serverNames = new Set<string>(existingEpNames);
+    const serverDirs = new Set<string>(existingEpDirs);
+    try {
+      const res = await fetch(`${UPLOAD_API.replace(/upload\.php$/, "film.php")}/${film.filmId}`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      const payload = await res.json().catch(() => null);
+      if (res.ok && Array.isArray(payload?.data?.episodes)) {
+        payload.data.episodes.forEach((ep: any) => {
+          serverNames.add(String(ep.filename ?? "").toLowerCase());
+          const d = epDirOf(ep);
+          if (d) serverDirs.add(d);
+        });
+      }
+    } catch { /* offline check failed: fall back to the list we already have */ }
+
     const sorted = sortEpisodes(serieFiles);
-    const toUpload = sorted.filter(
-      (f) => !existingEpNames.has(f.name.toLowerCase())
-    );
+    const toUpload = sorted.filter((f) => !isKnownEpisode(f, serverNames, serverDirs));
+    const preSkipped = sorted.length - toUpload.length;   // already on the server before we started
+    let dupSkipped = 0;                                    // turned out to be duplicates mid-upload
 
     if (toUpload.length === 0) {
       setStatus("done");
-      setTimeout(() => onDone(0), 600);
+      setTimeout(() => onDone(0, preSkipped), 600);
       return;
     }
 
@@ -256,28 +293,34 @@ export default function UploadModal({
         setCurrentEpIndex(ei);
         setEpProgress(0);
 
-        await uploadFileChunked(
-          epFile,
-          epFile.name,
-          { serie_name: serieName },
-          (sent, total) => {
-            const epPct = Math.round((sent / total) * 100);
-            setEpProgress(epPct);
-            // Global progress = episodes done + current ep fraction
-            const globalPct = Math.round(((ei + sent / total) / toUpload.length) * 100);
-            setProgress(globalPct);
-          }
-        );
+        try {
+          await uploadFileChunked(
+            epFile,
+            epFile.name,
+            { serie_name: serieName },
+            (sent, total) => {
+              const epPct = Math.round((sent / total) * 100);
+              setEpProgress(epPct);
+              // Global progress = episodes done + current ep fraction
+              const globalPct = Math.round(((ei + sent / total) / toUpload.length) * 100);
+              setProgress(globalPct);
+            }
+          );
+        } catch (e: any) {
+          if (!e?.duplicate) throw e;
+          dupSkipped++;                    // already on the server: skip it, go on with the next one
+          setProgress(Math.round(((ei + 1) / toUpload.length) * 100));
+        }
       }
       setStatus("done");
-      setTimeout(() => onDone(toUpload.length), 600);
+      setTimeout(() => onDone(toUpload.length - dupSkipped, preSkipped + dupSkipped), 600);
     } catch (e: unknown) {
       if (!abortRef.current) {
         setStatus("error");
         setErrorMsg(e instanceof Error ? e.message : "Errore sconosciuto");
       }
     }
-  }, [serieFiles, serieName, existingEpNames, uploadFileChunked, onDone]);
+  }, [serieFiles, serieName, existingEpNames, existingEpDirs, uploadFileChunked, onDone, UPLOAD_API, getToken, film.filmId]);
 
   const cancel = () => {
     abortRef.current = true;
@@ -309,7 +352,7 @@ export default function UploadModal({
 
   // ── Render ───────────────────────────────────────────────────────────────────
   const sortedToUpload = isSerie
-    ? sortEpisodes(serieFiles).filter((f) => !existingEpNames.has(f.name.toLowerCase()))
+    ? sortEpisodes(serieFiles).filter((f) => !isKnownEpisode(f))
     : [];
 
   return (

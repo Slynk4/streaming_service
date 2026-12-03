@@ -261,6 +261,20 @@ async fn process(st: &AppState, mp: Multipart) -> Result<Response, Response> {
     });
     let dup = |u: &str, msg: &str| fail_with(409, msg, vec![format!("File già esistente: {u}")]);
 
+    // Series: the episode folder is the episode's identity (ep_15.mp4 -> ep_15/). If it already holds
+    // a video under another name this is the same episode again: refuse before taking more data.
+    if is_serie {
+        if let Ok(mut rd) = tokio::fs::read_dir(&episode_dir).await {
+            while let Ok(Some(ent)) = rd.next_entry().await {
+                let n = ent.file_name().to_string_lossy().into_owned();
+                let ext = n.rsplit('.').next().unwrap_or("").to_lowercase();
+                if n != unique && n.contains('.') && ALLOWED_EXT.contains(&ext.as_str()) {
+                    return Err(dup(&n, "Episodio già presente con un altro nome."));
+                }
+            }
+        }
+    }
+
     // ---- single-file upload ----
     if !chunked {
         if file.size > MAX_TOTAL {

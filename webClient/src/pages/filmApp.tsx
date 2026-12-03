@@ -494,11 +494,14 @@ export default function FilmApp({ onLogout }) {
             <UploadModal
               film={modal.film}
               onClose={() => { refreshFilmStatus(modal.film.filmId); setModal(null); }}   // also picks up episodes from an interrupted upload
-              onDone={(uploaded = 1) => {
+              onDone={(uploaded = 1, skipped = 0) => {
                 const id = modal.film.filmId;
                 const isSerie = modal.film.isSerie || !/\.[a-z0-9]{2,4}$/i.test(String(modal.film.phath || ""));
+                const skipNote = skipped > 0 ? ` · ${skipped} già present${skipped === 1 ? "e saltato" : "i saltati"}` : "";
                 showToast(isSerie
-                  ? `${uploaded} episod${uploaded === 1 ? "io caricato" : "i caricati"}!`
+                  ? (uploaded > 0
+                      ? `${uploaded} episod${uploaded === 1 ? "io caricato" : "i caricati"}!${skipNote}`
+                      : `Nessun nuovo episodio${skipNote}`)
                   : "File caricato con successo!");
                 setModal(null);
                 // pull the new episode list now, and again while ffmpeg/HLS is still working
