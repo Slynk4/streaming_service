@@ -3,7 +3,7 @@
 function handleSyncFilms(PDO $pdo): void
 {
     requireAuth($pdo);
-    $uploadDir = __DIR__ . '/../../uploads/films/';
+    $uploadDir = __DIR__ . '/../uploads/films/';
 
     if (!is_dir($uploadDir)) {
         jsonResponse(200, ['success' => true, 'added' => 0, 'message' => 'Upload dir not found']);
