@@ -6,7 +6,7 @@ services:
       - ./server:/var/www/html
       - /mnt/smb_share/uploads/:/var/www/html/uploads/
     ports:
-      - "80:80"
+      - "8082:80"   # PHP fallback; the nginx gateway owns :80 (docker-compose.node.yaml)
     env_file:
       - .env
     depends_on:

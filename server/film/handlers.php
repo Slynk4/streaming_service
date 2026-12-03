@@ -3,7 +3,7 @@
 function handleSyncFilms(PDO $pdo): void
 {
     requireAuth($pdo);
-    $uploadDir = __DIR__ . '/../../uploads/films/';
+    $uploadDir = __DIR__ . '/../uploads/films/';
 
     if (!is_dir($uploadDir)) {
         jsonResponse(200, ['success' => true, 'added' => 0, 'message' => 'Upload dir not found']);
@@ -40,7 +40,8 @@ function handleSyncFilms(PDO $pdo): void
 
             $found = false;
             foreach ($existing as $ex) {
-                if (basename($ex) === $phathName || $ex === $phathName) {
+                // also match the folder created for an upload: dandadan.mp4 -> dandadan_mp4
+                if (basename($ex) === $phathName || $ex === $phathName || buildFilmDirName(basename($ex)) === $phathName) {
                     $found = true;
                     break;
                 }

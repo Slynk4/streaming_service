@@ -72,7 +72,8 @@ export function registerFilm(app, { db, config }) {
         if (ext === 'ts' || ext === 'm3u8' || name.startsWith('.')) continue;
       }
       if (Array.from(name).length > 100) continue; // film.phath is VARCHAR(100)
-      if (existing.some((ex) => basename(ex) === name || ex === name)) continue;
+      // also match the folder created for an upload: dandadan.mp4 -> dandadan_mp4
+      if (existing.some((ex) => basename(ex) === name || ex === name || buildFilmDirName(basename(ex)) === name)) continue;
       existing.push(name);
       toAdd.push(name);
     }

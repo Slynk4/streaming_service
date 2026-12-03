@@ -24,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/connect.php';
-require_once __DIR__ . '/film/helpers.php';
-require_once __DIR__ . '/film/auth.php';
+require_once __DIR__ . '/social/bootstrap.php';   // jsonResponse / requireAuth (shared/ or legacy film/ layout)
 require_once __DIR__ . '/film/streaming.php';
+require_once __DIR__ . '/film/handlers.php';
 require_once __DIR__ . '/film/genres.php';
 require_once __DIR__ . '/film/routes.php';
 
@@ -41,7 +41,7 @@ if ($path === '/sync' && $method === 'POST') {
 }
 
 if ($path === '/genre' && $method === 'GET') {
-    handleGetGenres($pdo);/
+    handleGetGenres($pdo);
 }
 
 if ($path === '/id' && $method === 'GET' && $filmId !== null) {

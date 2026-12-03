@@ -1,6 +1,7 @@
 # Node API + Rust media service + gateway, side by side with the PHP stack.
 #   docker compose -f docker-compose.yaml -f docker-compose.node.yaml up -d --build node-api media gateway
-# The gateway listens on :8081. Test with it, then swap ports (PHP web -> 8082, gateway -> 80) to cut over.
+# The gateway owns port 80 (PHP fallback on :8082). Roll back: stop gateway, set web ports back to "80:80".
+version: "3.7"
 services:
   node-api:
     build: ./node-api
@@ -12,6 +13,7 @@ services:
     volumes:
       - /mnt/smb_share/uploads/:/data/uploads
     depends_on: [db]
+    user: "33:33"           # same owner as the PHP/Apache upload dir (www-data)
     restart: unless-stopped
 
   media:
@@ -24,6 +26,7 @@ services:
     volumes:
       - /mnt/smb_share/uploads/:/data/uploads
     depends_on: [db]
+    user: "33:33"
     restart: unless-stopped
 
   gateway:
@@ -31,6 +34,6 @@ services:
     volumes:
       - ./gateway/nginx.conf:/etc/nginx/nginx.conf:ro
     ports:
-      - "8081:80"
+      - "80:80"
     depends_on: [node-api, media]
     restart: unless-stopped
