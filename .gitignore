@@ -33,3 +33,4 @@ server/uploads/films/*
 nohup.out
 *.part
 target/
+.idea/

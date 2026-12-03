@@ -75,7 +75,7 @@ export default function UploadModal({
 }: {
   film: { filmId: number | string; phath: string; episodes?: any[];[k: string]: unknown };
   onClose: () => void;
-  onDone: () => void;
+  onDone: (uploadedCount?: number) => void;
   UPLOAD_API: string;
   getToken: () => string;
 }) {
@@ -193,7 +193,7 @@ export default function UploadModal({
         setProgress(Math.round((sent / total) * 100));
         if (sent === total) {
           setStatus("done");
-          setTimeout(onDone, 600);
+          setTimeout(() => onDone(1), 600);
         }
       });
     } catch (e: unknown) {
@@ -219,7 +219,7 @@ export default function UploadModal({
 
     if (toUpload.length === 0) {
       setStatus("done");
-      setTimeout(onDone, 600);
+      setTimeout(() => onDone(0), 600);
       return;
     }
 
@@ -244,7 +244,7 @@ export default function UploadModal({
         );
       }
       setStatus("done");
-      setTimeout(onDone, 600);
+      setTimeout(() => onDone(toUpload.length), 600);
     } catch (e: unknown) {
       if (!abortRef.current) {
         setStatus("error");

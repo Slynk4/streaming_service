@@ -339,7 +339,11 @@ export default function FilmApp({ onLogout }) {
             onBack={() => { if (room) leaveRoom(); setStreaming(null); }}
             onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
             onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
-            onUpload={() => setModal({ type: "upload", film: streaming.film })}
+            onUpload={async () => {
+              // refresh first so the modal knows which episodes are already on the server
+              const fresh = await refreshFilmStatus(streaming.film.filmId);
+              setModal({ type: "upload", film: { ...streaming.film, ...(fresh || {}) } });
+            }}
           />
         )}
 
@@ -489,8 +493,19 @@ export default function FilmApp({ onLogout }) {
           {modal.type === "upload" && (
             <UploadModal
               film={modal.film}
-              onClose={() => setModal(null)}
-              onDone={() => { showToast("File caricato con successo!"); setModal(null); }}
+              onClose={() => { refreshFilmStatus(modal.film.filmId); setModal(null); }}   // also picks up episodes from an interrupted upload
+              onDone={(uploaded = 1) => {
+                const id = modal.film.filmId;
+                const isSerie = modal.film.isSerie || !/\.[a-z0-9]{2,4}$/i.test(String(modal.film.phath || ""));
+                showToast(isSerie
+                  ? `${uploaded} episod${uploaded === 1 ? "io caricato" : "i caricati"}!`
+                  : "File caricato con successo!");
+                setModal(null);
+                // pull the new episode list now, and again while ffmpeg/HLS is still working
+                refreshFilmStatus(id);
+                setTimeout(() => refreshFilmStatus(id), 6000);
+                setTimeout(() => refreshFilmStatus(id), 20000);
+              }}
               UPLOAD_API={UPLOAD_API}
               getToken={getToken}         // pass the function, UploadModal calls getToken()
             />

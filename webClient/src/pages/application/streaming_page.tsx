@@ -455,7 +455,7 @@ function StreamingPage({
                 style={{ padding: "9px 18px", fontSize: 14, maxWidth: 400, background: "rgba(99,102,241,.18)", border: "1px solid rgba(99,102,241,.3)", color: "#a5b4fc", alignSelf: "end" }}
                 onClick={onUpload}
               >
-                ➕ Aggiungi Episodi
+                ➕ Aggiungi Episodi{episodes.length > 0 ? ` (${episodes.length} caricati)` : ""}
               </button>
             )}
             <button className="btn btn-ghost" style={{ padding: "9px auto", fontSize: 14, maxWidth: 400, alignSelf: "end" }} onClick={onBack}> ← Libreria </button>

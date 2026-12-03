@@ -199,11 +199,12 @@ test('film delete removes files; sync inserts new entries', async () => {
   await fs.writeFile(path.join(films, 'Old_seg_0.ts'), 'x');
   await fs.writeFile(path.join(films, 'Old_0.ts'), 'x');
   await fs.mkdir(path.join(films, 'NewFilm'));
+  await fs.mkdir(path.join(films, 'dandadan_mp4')); // serie folder of the film stored as dandadan.mp4
   await fs.writeFile(path.join(films, 'new.mp4'), 'x');
   await fs.writeFile(path.join(films, 'junk.ts'), 'x');
   await fs.writeFile(path.join(films, '.hidden'), 'x');
 
-  const db = mockDb([...authHandlers(), ['SELECT phath FROM film WHERE', [{ phath: 'Old.mp4' }]], ['SELECT phath FROM film', [{ phath: 'Old.mp4' }, { phath: 'x/NewFilm/' }]]]);
+  const db = mockDb([...authHandlers(), ['SELECT phath FROM film WHERE', [{ phath: 'Old.mp4' }]], ['SELECT phath FROM film', [{ phath: 'Old.mp4' }, { phath: 'x/NewFilm/' }, { phath: 'dandadan.mp4' }]]]);
   const a = await app(db, { uploadRoot: root });
   let res = await a.inject({ method: 'POST', url: '/film.php/sync', headers: AUTH });
   assert.equal(res.statusCode, 200);
@@ -214,7 +215,7 @@ test('film delete removes files; sync inserts new entries', async () => {
   res = await a.inject({ method: 'DELETE', url: '/film.php/7', headers: AUTH });
   assert.equal(res.statusCode, 200);
   assert.equal(json(res).message, 'Film 7 eliminato con successo.');
-  assert.deepEqual((await fs.readdir(films)).sort(), ['.hidden', 'NewFilm', 'junk.ts', 'new.mp4'].sort());
+  assert.deepEqual((await fs.readdir(films)).sort(), ['.hidden', 'NewFilm', 'dandadan_mp4', 'junk.ts', 'new.mp4'].sort());
   await a.close();
   await fs.rm(root, { recursive: true });
 });

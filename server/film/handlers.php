@@ -40,8 +40,9 @@ function handleSyncFilms(PDO $pdo): void
 
             $found = false;
             foreach ($existing as $ex) {
-                // also match the folder created for an upload: dandadan.mp4 -> dandadan_mp4
-                if (basename($ex) === $phathName || $ex === $phathName || buildFilmDirName(basename($ex)) === $phathName) {
+                // also match the folder created for an upload: dandadan.mp4 -> dandadan (film) or dandadan_mp4 (serie)
+                if (basename($ex) === $phathName || $ex === $phathName || buildFilmDirName(basename($ex)) === $phathName
+                    || preg_replace('/[^a-zA-Z0-9\-_]/', '_', basename($ex)) === $phathName) {
                     $found = true;
                     break;
                 }
