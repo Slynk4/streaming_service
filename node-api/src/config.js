@@ -28,6 +28,9 @@ export function loadConfig(env = process.env) {
       user: env.dbuser,
       password: env.dbpassword,
       port: env.dbport ? Number(env.dbport) : 3306,
+      // MySQL 8 caching_sha2_password needs the server RSA key after a DB restart; mysql2 refuses to
+      // fetch it without TLS unless allowed. Only enable on a private network (docker-compose does).
+      allowPublicKeyRetrieval: env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === '1',
       connectionLimit: Number(env.DB_POOL_SIZE) || 10,
     },
   };

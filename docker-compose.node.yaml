@@ -9,6 +9,7 @@ services:
     environment:
       PORT: "3000"
       UPLOAD_ROOT: /data/uploads
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "1"   # db is on the private compose network; needed after a MySQL restart
       COOKIE_SECRET: "${COOKIE_SECRET:-change-me}"
     volumes:
       - /mnt/smb_share/uploads/:/data/uploads

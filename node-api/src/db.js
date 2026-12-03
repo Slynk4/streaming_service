@@ -14,6 +14,7 @@ export function createDb(dbConfig) {
     password: dbConfig.password,
     database: dbConfig.database,
     charset: 'utf8mb4',
+    allowPublicKeyRetrieval: !!dbConfig.allowPublicKeyRetrieval,
     waitForConnections: true,
     connectionLimit: dbConfig.connectionLimit,
     dateStrings: true,
