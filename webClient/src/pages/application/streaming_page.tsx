@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
+import { socialApi, roomLinkUrl } from "./social";
 
 // ─── Episode progress encoding ────────────────────────────────────────────────
 // durataVista = episodeIndex * EP_SLOT + secondsInEpisode
@@ -22,6 +23,9 @@ function StreamingPage({
   onWatchProgress,
   onWatchEnded,
   onUpload,
+  room,
+  onLeaveRoom,
+  onCreateRoom,
 }: {
   film: any,
   imdb: any,
@@ -31,6 +35,9 @@ function StreamingPage({
   onWatchProgress: (encodedSeconds: number) => void,
   onWatchEnded: (encodedSeconds: number) => void,
   onUpload: () => void,
+  room?: any,
+  onLeaveRoom?: () => void,
+  onCreateRoom?: (snap: { episode: number, position: number, playing: boolean }) => void,
 }) {
   const isSerie = !!film?.isSerie;
   const episodes: any[] = Array.isArray(film?.episodes) ? film.episodes : [];
@@ -240,7 +247,7 @@ function StreamingPage({
 
     const onLoadedData = () => { if (!cancelled) { setBuffering(false); setErrorMsg(null); tryAutoplay(); } };
     const onLoadedMetadata = () => {
-      if (cancelled || hasSeekedRef.current || resumeSeconds <= 0) return;
+      if (cancelled || room || hasSeekedRef.current || resumeSeconds <= 0) return;
       const dur = Number(video.duration || 0);
       if (dur > 0) {
         video.currentTime = Math.max(0, Math.min(resumeSeconds, Math.max(0, dur - 2)));
@@ -303,11 +310,73 @@ function StreamingPage({
     };
   }, [mp4Url, resumeSeconds, streamUrl, useMp4Fallback]);
 
+  // ── Watch party sync ──────────────────────────────────────────────────────
+  // Every member's play/pause/seek/episode input is POSTed to the room; everyone
+  // polls the room and applies changes made by others.
+  const roomCode: string | null = room?.code ?? null;
+  const [roomInfo, setRoomInfo] = useState<any>(room ?? null);
+  const lastSeqRef = useRef<number>(-1);
+  const suppressUntilRef = useRef(0);
+  const epIdxRef = useRef(currentEpIdx);
+  epIdxRef.current = currentEpIdx;
+
+  const pushState = useCallback((playing: boolean, position: number, episode: number, force = false) => {
+    if (!roomCode || (!force && Date.now() < suppressUntilRef.current)) return;
+    socialApi(`rooms.php/${roomCode}/state`, "POST", { playing, position, episode })
+      .then((r) => { lastSeqRef.current = Math.max(lastSeqRef.current, r.state.seq); setRoomInfo(r); })
+      .catch(() => { });
+  }, [roomCode]);
+
+  const pushFromVideo = useCallback(() => {
+    const v = videoRef.current;
+    if (v) pushState(!v.paused && !v.ended, v.currentTime || 0, epIdxRef.current);
+  }, [pushState]);
+
+  useEffect(() => {
+    if (!roomCode) return;
+    lastSeqRef.current = -1;
+    suppressUntilRef.current = Date.now() + 2000; // don't clobber the room with our own autoplay
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const r = await socialApi(`rooms.php/${roomCode}`);
+        if (stopped) return;
+        setRoomInfo(r);
+        const st = r.state;
+        if (st.seq <= lastSeqRef.current) return; // already applied / stale response
+        const video = videoRef.current;
+        if (st.episode !== epIdxRef.current && st.episode < episodes.length) {
+          suppressUntilRef.current = Date.now() + 2500;
+          setCurrentEpIdx(st.episode);
+          return; // apply position once the new episode has loaded
+        }
+        if (!video || video.readyState < 1) return;
+        suppressUntilRef.current = Date.now() + 1200;
+        const expected = st.position + (st.playing ? Math.max(0, r.serverNow - st.updatedAt) / 1000 : 0);
+        if (Math.abs((video.currentTime || 0) - expected) > 1.5) video.currentTime = expected;
+        if (st.playing && video.paused) video.play().catch(() => setInfoMsg("Tocca play per sincronizzarti con la stanza."));
+        if (!st.playing && !video.paused) video.pause();
+        lastSeqRef.current = st.seq;
+      } catch (e: any) {
+        if (!stopped && /non trovata|chiusa|non sei in questa/i.test(String(e?.message))) { stopped = true; onLeaveRoom?.(); }
+      }
+    };
+    tick();
+    const t = setInterval(tick, 1200);
+    return () => { stopped = true; clearInterval(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomCode, episodes.length]);
+
   // ── Episode navigation ────────────────────────────────────────────────────
   const goToEpisode = useCallback((idx: number) => {
     if (idx < 0 || idx >= episodes.length) return;
     setCurrentEpIdx(idx);
-  }, [episodes.length]);
+    if (roomCode) {
+      epIdxRef.current = idx;
+      pushState(true, 0, idx, true);
+      suppressUntilRef.current = Date.now() + 2500; // ignore pause/play noise from the source swap
+    }
+  }, [episodes.length, roomCode, pushState]);
 
   // ─────────────────────────────────────────────────────────────────────────
   return (
@@ -393,6 +462,26 @@ function StreamingPage({
         </div>
       </div>
 
+      {/* ── Watch party bar ── */}
+      {roomCode ? (
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 12, padding: "10px 14px", borderRadius: 12, background: "rgba(99,102,241,.14)", border: "1px solid rgba(99,102,241,.3)", fontSize: 13 }}>
+          <strong>🎬 Stanza</strong>
+          <span style={{ display: "flex", gap: 10, flexWrap: "wrap", flex: 1, minWidth: 0 }}>
+            {(roomInfo?.members ?? []).map((m: any) => (
+              <span key={m.utenteId} style={{ opacity: m.online ? 1 : .4 }}>
+                <span style={{ color: m.online ? "#4ade80" : "#888" }}>●</span> {m.name}
+              </span>
+            ))}
+          </span>
+          <button className="btn btn-ghost" onClick={() => { navigator.clipboard?.writeText(roomLinkUrl(roomCode)); setInfoMsg("Link stanza copiato"); setTimeout(() => setInfoMsg(null), 2500); }}>🔗 Copia link</button>
+          <button className="btn btn-ghost" onClick={onLeaveRoom}>Esci</button>
+        </div>
+      ) : onCreateRoom && (
+        <div style={{ marginBottom: 12 }}>
+          <button className="btn btn-ghost" onClick={() => { const v = videoRef.current; onCreateRoom({ episode: currentEpIdx, position: v?.currentTime || 0, playing: !!v && !v.paused && !v.ended }); }}>👥 Guarda insieme (crea stanza)</button>
+        </div>
+      )}
+
       {/* ── Video player ── */}
       <div style={{ borderRadius: 14, overflow: "hidden", border: "1px solid rgba(255,255,255,.08)", background: "#000" }}>
         {infoMsg && (
@@ -405,6 +494,9 @@ function StreamingPage({
           controls
           preload="metadata"
           style={{ width: "100%", maxHeight: "72vh", display: "block" }}
+          onPlay={pushFromVideo}
+          onPause={pushFromVideo}
+          onSeeked={pushFromVideo}
           onTimeUpdate={(e) => {
             const current = Math.floor(e.currentTarget.currentTime || 0);
             if (current - lastSentRef.current >= 5) {
