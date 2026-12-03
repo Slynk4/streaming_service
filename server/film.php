@@ -41,7 +41,7 @@ if ($path === '/sync' && $method === 'POST') {
 }
 
 if ($path === '/genre' && $method === 'GET') {
-    handleGetGenres($pdo);
+    handleGetGenres($pdo);/
 }
 
 if ($path === '/id' && $method === 'GET' && $filmId !== null) {

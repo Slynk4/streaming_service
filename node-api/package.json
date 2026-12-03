@@ -1,0 +1,23 @@
+{
+  "name": "streaming-node-api",
+  "version": "1.0.0",
+  "description": "Node.js (Fastify) port of the streaming PHP JSON API",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/websocket": "^11.3.8",
+    "bcryptjs": "^3.0.3",
+    "fastify": "^5.12.8",
+    "mysql2": "^3.26.1",
+    "ws": "^8.23.1"
+  }
+}

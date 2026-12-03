@@ -5,13 +5,15 @@ export default function Header({
     setSearch,
     search,
     films,
-    onLogout
+    onLogout,
+    onSocial
 }: {
     setModal: any,
     setSearch: any,
     search: string,
     films: any,
-    onLogout: () => void
+    onLogout: () => void,
+    onSocial?: () => void
 }) {
     return (
         <header style={{
@@ -74,6 +76,10 @@ export default function Header({
                     boxSizing: "border-box",
                 }}
             />
+
+            <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={onSocial}>
+                👥 Amici
+            </button>
 
             <button
                 className="btn btn-primary"

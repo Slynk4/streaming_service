@@ -1,357 +1,49 @@
 <?php
 
 /**
- * login.php — REST API with full token authentication
+ * login.php — Auth API front controller
  *
- * PUBLIC ROUTES:
- *   GET    /login.php           -> List all users (remove in prod)
- *   POST   /login.php/register  -> Register a new user
- *   POST   /login.php/login     -> Login and receive a token
- *   POST   /login.php/logout    -> Invalidate the current token
+ * PUBLIC:
+ *   GET    /login.php            -> list users (remove in prod)
+ *   POST   /login.php/register   -> register
+ *   POST   /login.php/login      -> login, receive token
+ *   GET    /login.php/session    -> validate session cookie
  *
- * PROTECTED ROUTES (require: Authorization: Bearer <token>):
- *   GET    /login.php/profile   -> Get authenticated user profile
- *   DELETE /login.php/account   -> Delete authenticated user account
- *
- * SQL MIGRATION (run once before using):
- *   ALTER TABLE utente
- *     ADD COLUMN token         VARCHAR(100) NULL,
- *     ADD COLUMN token_expires DATETIME     NULL;
- *
- * Token expires after TOKEN_TTL_HOURS hours (rolling expiry on each request).
+ * PROTECTED (Authorization: Bearer <token>):
+ *   POST   /login.php/logout     -> invalidate token
+ *   GET    /login.php/profile    -> get profile
+ *   DELETE /login.php/account    -> delete account
  */
 
-// ── Headers ───────────────────────────────────────────────────────────────────
-/*
-header('Content-Type: application/json');
-header('Access-Control-Allow-Origin: *');
-header('Access-Control-Allow-Methods: POST, GET, DELETE, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization');
-*/
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
     exit;
 }
 
-
 require_once __DIR__ . '/connect.php';
+require_once __DIR__ . '/shared/response.php';
+require_once __DIR__ . '/shared/auth.php';
+require_once __DIR__ . '/login/handlers.php';
+
 session_start();
 
-// ── Config ────────────────────────────────────────────────────────────────────
-define('TOKEN_TTL_HOURS', 48);
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-function jsonResponse(int $statusCode, array $body): void
-{
-    header('Content-Type: application/json; charset=utf-8');
-    http_response_code($statusCode);
-
-    $success = array_key_exists('success', $body) ? (bool) $body['success'] : $statusCode < 400;
-    $message = $body['message'] ?? null;
-    $data    = $body['data'] ?? null;
-
-    $errors = null;
-    if (array_key_exists('errors', $body) && is_array($body['errors'])) {
-        $errors = $body['errors'];
-    } elseif (array_key_exists('error', $body)) {
-        $errors = [$body['error']];
-    }
-
-    $reserved = ['success', 'message', 'data', 'errors', 'error'];
-    $meta = [];
-    foreach ($body as $key => $value) {
-        if (!in_array($key, $reserved, true)) {
-            $meta[$key] = $value;
-        }
-    }
-
-    $payload = [
-        'success' => $success,
-        'message' => $message,
-        'data'    => $data,
-        'errors'  => $errors,
-        'meta'    => !empty($meta) ? $meta : null,
-    ];
-
-    echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
-    exit;
-}
-
-function getJsonBody(): array
-{
-    $raw  = file_get_contents('php://input');
-    $data = json_decode($raw, true);
-    return is_array($data) ? $data : [];
-}
-
-function generateToken(): string
-{
-    return bin2hex(random_bytes(32));
-}
-
-function getBearerToken(): string
-{
-    $header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
-    if (preg_match('/Bearer\s+(.+)$/i', $header, $matches)) {
-        return trim($matches[1]);
-    }
-    return '';
-}
-
-/**
- * Validates the Bearer token from the request.
- * Exits with 401 if missing, invalid, or expired.
- * Slides the expiry window on every valid call (rolling expiry).
- *
- * @return array{utenteId: int, email: string}
- */
-function requireAuth(PDO $pdo): array
-{
-    $token = getBearerToken();
-
-    if ($token === '') {
-        jsonResponse(401, [
-            'success' => false,
-            'message' => 'Token mancante. Header richiesto: Authorization: Bearer <token>',
-        ]);
-    }
-
-    $stmt = $pdo->prepare(
-        "SELECT utenteId, email, token_expires FROM utente WHERE token = :token LIMIT 1"
-    );
-    $stmt->execute(['token' => $token]);
-    $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-    if (!$user) {
-        jsonResponse(401, ['success' => false, 'message' => 'Token non valido.']);
-    }
-
-    if ($user['token_expires'] !== null && strtotime($user['token_expires']) < time()) {
-        // Clean up expired token
-        $pdo->prepare("UPDATE utente SET token = NULL, token_expires = NULL WHERE utenteId = :id")
-            ->execute(['id' => $user['utenteId']]);
-        jsonResponse(401, [
-            'success' => false,
-            'message' => 'Token scaduto. Effettua nuovamente il login.',
-        ]);
-    }
-
-    // Rolling expiry: reset timer on every valid request
-    $newExpiry = date('Y-m-d H:i:s', strtotime('+' . TOKEN_TTL_HOURS . ' hours'));
-    $pdo->prepare("UPDATE utente SET token_expires = :exp WHERE utenteId = :id")
-        ->execute(['exp' => $newExpiry, 'id' => $user['utenteId']]);
-
-    return ['utenteId' => (int) $user['utenteId'], 'email' => $user['email']];
-}
-
-// ── Router ────────────────────────────────────────────────────────────────────
 $requestUri = $_SERVER['REQUEST_URI']  ?? '';
 $scriptName = $_SERVER['SCRIPT_NAME'] ?? '';
 $pathInfo   = strtok(substr($requestUri, strlen($scriptName)), '?') ?: '/';
 $method     = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
 
-// ════════════════════════════════════════════════════════════════════════
-// PUBLIC ROUTES
-// ════════════════════════════════════════════════════════════════════════
+if ($pathInfo === '/'         && $method === 'GET')    handleListUsers($pdo);
+if ($pathInfo === '/register' && $method === 'POST')   handleRegister($pdo);
+if ($pathInfo === '/login'    && $method === 'POST')   handleLogin($pdo);
+if ($pathInfo === '/session'  && $method === 'GET')    handleSession($pdo);
+if ($pathInfo === '/logout'   && $method === 'POST')   handleLogout($pdo);
+if ($pathInfo === '/profile'  && $method === 'GET')    handleGetProfile($pdo);
+if ($pathInfo === '/account'  && $method === 'DELETE') handleDeleteAccount($pdo);
 
-// GET / — list users
-if ($pathInfo === '/' && $method === 'GET') {
-    try {
-        $stmt  = $pdo->query("SELECT utenteId, email FROM utente ORDER BY utenteId ASC");
-        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        jsonResponse(200, ['success' => true, 'count' => count($users), 'data' => $users]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// POST /register
-if ($pathInfo === '/register' && $method === 'POST') {
-    $body     = getJsonBody();
-    $email    = trim($body['email'] ?? '');
-    $password = $body['pass']       ?? '';
-
-    $errors = [];
-    if ($email === '')                                  $errors[] = 'email e obbligatoria.';
-    elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = 'email non valida.';
-    if ($password === '')                               $errors[] = 'pass e obbligatoria.';
-    elseif (strlen($password) < 6)                      $errors[] = 'pass deve avere almeno 6 caratteri.';
-
-    if (!empty($errors)) {
-        jsonResponse(422, ['success' => false, 'message' => 'Validazione fallita.', 'errors' => $errors]);
-    }
-
-    try {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM utente WHERE email = :email");
-        $stmt->execute(['email' => $email]);
-        if ($stmt->fetchColumn() > 0) {
-            jsonResponse(409, ['success' => false, 'message' => 'Email gia registrata.']);
-        }
-
-        $hash = password_hash($password, PASSWORD_DEFAULT);
-        $stmt = $pdo->prepare("INSERT INTO utente (email, passwoard) VALUES (:email, :passwoard)");
-        $stmt->execute(['email' => $email, 'passwoard' => $hash]);
-
-        jsonResponse(201, [
-            'success' => true,
-            'message' => 'Utente registrato con successo.',
-            'data'    => ['utenteId' => (int) $pdo->lastInsertId(), 'email' => $email],
-        ]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// POST /login
-if ($pathInfo === '/login' && $method === 'POST') {
-    $body     = getJsonBody();
-    $email    = trim($body['email'] ?? '');
-    $password = $body['pass']       ?? '';
-
-    if ($email === '' || $password === '') {
-        jsonResponse(400, ['success' => false, 'message' => 'email e pass sono obbligatorie.']);
-    }
-
-    try {
-        $stmt = $pdo->prepare(
-            "SELECT utenteId, email, passwoard FROM utente WHERE email = :email LIMIT 1"
-        );
-        $stmt->execute(['email' => $email]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        if (!$user || !password_verify($password, $user['passwoard'])) {
-            jsonResponse(401, ['success' => false, 'message' => 'Credenziali non valide.']);
-        }
-
-        // Generate token and persist it with expiry
-        $token     = generateToken();
-        $expiresAt = date('Y-m-d H:i:s', strtotime('+' . TOKEN_TTL_HOURS . ' hours'));
-
-        $pdo->prepare(
-            "UPDATE utente SET token = :token, token_expires = :expires WHERE utenteId = :id"
-        )->execute(['token' => $token, 'expires' => $expiresAt, 'id' => $user['utenteId']]);
-
-        $_SESSION['auth'] = [
-            'utenteId'      => (int) $user['utenteId'],
-            'email'         => $user['email'],
-            'token'         => $token,
-            'token_expires' => $expiresAt,
-        ];
-
-        jsonResponse(200, [
-            'success' => true,
-            'message' => 'Login effettuato.',
-            'data'    => [
-                'token'         => $token,
-                'token_expires' => $expiresAt,
-                'utenteId'      => (int) $user['utenteId'],
-                'email'         => $user['email'],
-            ],
-        ]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// GET /session
-if ($pathInfo === '/session' && $method === 'GET') {
-    $sessionAuth = $_SESSION['auth'] ?? null;
-    if (!is_array($sessionAuth) || empty($sessionAuth['token'])) {
-        jsonResponse(401, ['success' => false, 'message' => 'Sessione non valida o scaduta.']);
-    }
-
-    try {
-        $stmt = $pdo->prepare(
-            "SELECT utenteId, email, token, token_expires FROM utente WHERE utenteId = :id LIMIT 1"
-        );
-        $stmt->execute(['id' => (int) $sessionAuth['utenteId']]);
-        $user = $stmt->fetch(PDO::FETCH_ASSOC);
-
-        $token = (string) $sessionAuth['token'];
-        if (
-            !$user ||
-            empty($user['token']) ||
-            $user['token'] !== $token ||
-            ($user['token_expires'] !== null && strtotime((string) $user['token_expires']) < time())
-        ) {
-            unset($_SESSION['auth']);
-            jsonResponse(401, ['success' => false, 'message' => 'Sessione non valida o scaduta.']);
-        }
-
-        $_SESSION['auth'] = [
-            'utenteId'      => (int) $user['utenteId'],
-            'email'         => $user['email'],
-            'token'         => $user['token'],
-            'token_expires' => $user['token_expires'],
-        ];
-
-        jsonResponse(200, [
-            'success' => true,
-            'message' => 'Sessione attiva.',
-            'data'    => $_SESSION['auth'],
-        ]);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// POST /logout
-if ($pathInfo === '/logout' && $method === 'POST') {
-    $authUser = requireAuth($pdo);
-
-    try {
-        $pdo->prepare(
-            "UPDATE utente SET token = NULL, token_expires = NULL WHERE utenteId = :id"
-        )->execute(['id' => $authUser['utenteId']]);
-        unset($_SESSION['auth']);
-
-        jsonResponse(200, ['success' => true, 'message' => 'Logout effettuato.']);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// ════════════════════════════════════════════════════════════════════════
-// PROTECTED ROUTES — requireAuth() blocks the request if token is invalid
-// ════════════════════════════════════════════════════════════════════════
-
-// GET /profile
-if ($pathInfo === '/profile' && $method === 'GET') {
-    $authUser = requireAuth($pdo);
-
-    jsonResponse(200, [
-        'success' => true,
-        'data'    => [
-            'utenteId' => $authUser['utenteId'],
-            'email'    => $authUser['email'],
-        ],
-    ]);
-}
-
-// DELETE /account
-if ($pathInfo === '/account' && $method === 'DELETE') {
-    $authUser = requireAuth($pdo);
-
-    try {
-        $pdo->prepare("DELETE FROM utente WHERE utenteId = :id")
-            ->execute(['id' => $authUser['utenteId']]);
-
-        jsonResponse(200, ['success' => true, 'message' => 'Account eliminato.']);
-    } catch (PDOException $e) {
-        jsonResponse(500, ['success' => false, 'message' => 'Database error.', 'error' => $e->getMessage()]);
-    }
-}
-
-// ── 404 ───────────────────────────────────────────────────────────────────────
 jsonResponse(404, [
     'success'          => false,
     'message'          => 'Route non trovata.',
-    'public_routes'    => [
-        'POST /login.php/register',
-        'POST /login.php/login',
-        'POST /login.php/logout',
-    ],
+    'public_routes'    => ['POST /login.php/register', 'POST /login.php/login', 'POST /login.php/logout'],
     'protected_routes' => [
         'GET    /login.php/profile  (Authorization: Bearer <token>)',
         'DELETE /login.php/account  (Authorization: Bearer <token>)',

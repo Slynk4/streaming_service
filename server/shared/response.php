@@ -7,7 +7,7 @@ function jsonResponse(int $code, array $body): void
 
     $success = array_key_exists('success', $body) ? (bool) $body['success'] : $code < 400;
     $message = $body['message'] ?? null;
-    $data    = $body['data'] ?? null;
+    $data    = $body['data']    ?? null;
 
     $errors = null;
     if (array_key_exists('errors', $body) && is_array($body['errors'])) {
@@ -24,15 +24,13 @@ function jsonResponse(int $code, array $body): void
         }
     }
 
-    $payload = [
+    echo json_encode([
         'success' => $success,
         'message' => $message,
         'data'    => $data,
         'errors'  => $errors,
         'meta'    => !empty($meta) ? $meta : null,
-    ];
-
-    echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
     exit;
 }
 

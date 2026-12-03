@@ -8,10 +8,11 @@ import FormModal from "./application/Form_modal";
 import ViewModal from "./application/modal";
 import UploadModal from "./application/upload-modal/Upload_modal";
 import StreamingPage from "./application/streaming_page";
+import SocialModal, { socialApi } from "./application/social";
 
 const DB_API = "https://streamingapi.slynk.org/film.php";
 const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
-const IMDB_API = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
+const IMDB_API = (q) => `https://streamingapi.slynk.org/imdb.php?q=${encodeURIComponent(q)}`;
 const getToken = () => localStorage.getItem("token") || "";
 const authHdr = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
 const apiErrorMessage = (payload, fallback = "Errore API") =>
@@ -30,6 +31,9 @@ export default function FilmApp({ onLogout }) {
   const [streaming, setStreaming] = useState(null);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState("");
+  const [room, setRoom] = useState(null);          // active watch-party room payload
+  const [socialOpen, setSocialOpen] = useState(false);
+  const [roomSnap, setRoomSnap] = useState(null);   // player state when creating a room
 
   const isUnauthorized = (status, payload) =>
     status === 401 || /token|sessione|scadut/i.test(String(payload?.message ?? ""));
@@ -87,6 +91,37 @@ export default function FilmApp({ onLogout }) {
         .catch(() => setImdbMap(m => ({ ...m, [film.filmId]: null })));
     });
   }, [films]);
+
+  // ── Social: invite links (?friend=CODE, ?room=CODE) ──────────────────
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const friend = params.get("friend");
+    const roomCode = params.get("room");
+    if (!friend && !roomCode) return;
+    history.replaceState(null, "", location.pathname);
+    (async () => {
+      try {
+        if (friend) {
+          const f = await socialApi("friends.php/accept", "POST", { code: friend });
+          showToast(`${f.name} aggiunto agli amici`);
+        }
+        if (roomCode) setRoom(await socialApi(`rooms.php/${roomCode}/join`, "POST"));
+      } catch (e) { showToast(e.message, false); }
+    })();
+  }, []);
+
+  // Once the room and the film list are known, open the player on the room's film
+  useEffect(() => {
+    if (!room || streaming?.film?.filmId === room.filmId) return;
+    const film = films.find((f) => f.filmId === room.filmId);
+    if (film) setStreaming({ film, imdb: imdbMap[film.filmId] });
+  }, [room, films]);
+
+  const openRoom = (r) => { setRoom(r); setSocialOpen(false); };
+  const leaveRoom = async () => {
+    if (room) socialApi(`rooms.php/${room.code}/leave`, "POST").catch(() => {});
+    setRoom(null);
+  };
 
   // ── Toast helper ──────────────────────────────────────────────────────
   const showToast = (msg, ok = true) => {
@@ -277,7 +312,19 @@ export default function FilmApp({ onLogout }) {
         search={search}
         films={films}
         onLogout={onLogout}
+        onSocial={() => { setRoomSnap(null); setSocialOpen(true); }}
       />
+
+      {socialOpen && (
+        <SocialModal
+          film={room ? null : streaming?.film}
+          snap={roomSnap}
+          films={films}
+          onClose={() => setSocialOpen(false)}
+          onOpenRoom={openRoom}
+          toast={showToast}
+        />
+      )}
 
       <main style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }}>
         {streaming && (
@@ -286,7 +333,10 @@ export default function FilmApp({ onLogout }) {
             imdb={streaming.imdb}
             pathToQuery={pathToQuery}
             onRefreshFilmStatus={refreshFilmStatus}
-            onBack={() => setStreaming(null)}
+            room={room}
+            onCreateRoom={(snap) => { setRoomSnap(snap); setSocialOpen(true); }}
+            onLeaveRoom={leaveRoom}
+            onBack={() => { if (room) leaveRoom(); setStreaming(null); }}
             onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
             onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
             onUpload={() => setModal({ type: "upload", film: streaming.film })}
