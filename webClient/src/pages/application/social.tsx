@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback } from "react";
 
 const BASE = "https://streamingapi.slynk.org";
+export const socialBase = () => BASE;
 const getToken = () => localStorage.getItem("token") || "";
 const hdr = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
 

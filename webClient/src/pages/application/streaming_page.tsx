@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
-import { socialApi, roomLinkUrl } from "./social";
+import { socialApi, roomLinkUrl, socialBase } from "./social";
 
 // ─── Episode progress encoding ────────────────────────────────────────────────
 // durataVista = episodeIndex * EP_SLOT + secondsInEpisode
@@ -320,8 +320,15 @@ function StreamingPage({
   const epIdxRef = useRef(currentEpIdx);
   epIdxRef.current = currentEpIdx;
 
+  const wsRef = useRef<WebSocket | null>(null);
+
   const pushState = useCallback((playing: boolean, position: number, episode: number, force = false) => {
     if (!roomCode || (!force && Date.now() < suppressUntilRef.current)) return;
+    // Realtime path: WebSocket (Node API). Falls back to REST when it isn't connected.
+    if (wsRef.current?.readyState === WebSocket.OPEN) {
+      wsRef.current.send(JSON.stringify({ type: "state", playing, position, episode }));
+      return;
+    }
     socialApi(`rooms.php/${roomCode}/state`, "POST", { playing, position, episode })
       .then((r) => { lastSeqRef.current = Math.max(lastSeqRef.current, r.state.seq); setRoomInfo(r); })
       .catch(() => { });
@@ -337,33 +344,70 @@ function StreamingPage({
     lastSeqRef.current = -1;
     suppressUntilRef.current = Date.now() + 2000; // don't clobber the room with our own autoplay
     let stopped = false;
-    const tick = async () => {
-      try {
-        const r = await socialApi(`rooms.php/${roomCode}`);
-        if (stopped) return;
-        setRoomInfo(r);
-        const st = r.state;
-        if (st.seq <= lastSeqRef.current) return; // already applied / stale response
-        const video = videoRef.current;
-        if (st.episode !== epIdxRef.current && st.episode < episodes.length) {
-          suppressUntilRef.current = Date.now() + 2500;
-          setCurrentEpIdx(st.episode);
-          return; // apply position once the new episode has loaded
-        }
-        if (!video || video.readyState < 1) return;
-        suppressUntilRef.current = Date.now() + 1200;
-        const expected = st.position + (st.playing ? Math.max(0, r.serverNow - st.updatedAt) / 1000 : 0);
-        if (Math.abs((video.currentTime || 0) - expected) > 1.5) video.currentTime = expected;
-        if (st.playing && video.paused) video.play().catch(() => setInfoMsg("Tocca play per sincronizzarti con la stanza."));
-        if (!st.playing && !video.paused) video.pause();
-        lastSeqRef.current = st.seq;
-      } catch (e: any) {
-        if (!stopped && /non trovata|chiusa|non sei in questa/i.test(String(e?.message))) { stopped = true; onLeaveRoom?.(); }
+    let lastPoll = 0;
+
+    // Apply a room payload (from WS push or REST poll) to the local player.
+    const apply = (r: any) => {
+      setRoomInfo(r);
+      const st = r.state;
+      if (!st || st.seq <= lastSeqRef.current) return; // already applied / stale
+      const video = videoRef.current;
+      if (st.episode !== epIdxRef.current && st.episode < episodes.length) {
+        suppressUntilRef.current = Date.now() + 2500;
+        setCurrentEpIdx(st.episode);
+        return; // apply position once the new episode has loaded
       }
+      if (!video || video.readyState < 1) return;
+      suppressUntilRef.current = Date.now() + 1200;
+      const expected = st.position + (st.playing ? Math.max(0, r.serverNow - st.updatedAt) / 1000 : 0);
+      if (Math.abs((video.currentTime || 0) - expected) > 1.5) video.currentTime = expected;
+      if (st.playing && video.paused) video.play().catch(() => setInfoMsg("Tocca play per sincronizzarti con la stanza."));
+      if (!st.playing && !video.paused) video.pause();
+      lastSeqRef.current = st.seq;
     };
+
+    const leaveIfGone = (e: any) => {
+      if (!stopped && /non trovata|chiusa|non sei in questa/i.test(String(e?.message))) { stopped = true; onLeaveRoom?.(); }
+    };
+
+    const tick = async () => {
+      // With a live WebSocket the poll is only a slow safety net.
+      const wsOpen = wsRef.current?.readyState === WebSocket.OPEN;
+      if (wsOpen && Date.now() - lastPoll < 10000) return;
+      lastPoll = Date.now();
+      try { const r = await socialApi(`rooms.php/${roomCode}`); if (!stopped) apply(r); } catch (e) { leaveIfGone(e); }
+    };
+
+    // WebSocket (served by the Node API; the PHP backend has none, so this just fails and polling takes over)
+    let ws: WebSocket | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    const connect = () => {
+      if (stopped) return;
+      try {
+        const base = socialBase().replace(/^http/, "ws");
+        ws = new WebSocket(`${base}/rooms.php/${roomCode}/ws?token=${encodeURIComponent(localStorage.getItem("token") || "")}`);
+      } catch { return; }
+      wsRef.current = ws;
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg?.type === "error") { leaveIfGone(new Error(msg.message)); return; }
+          if (msg?.type === "state" || msg?.type === "presence") apply(msg);
+        } catch { /* ignore malformed frames */ }
+      };
+      ws.onclose = () => { wsRef.current = null; if (!stopped) retry = setTimeout(connect, 3000); };
+      ws.onerror = () => { try { ws?.close(); } catch { /* noop */ } };
+    };
+    connect();
+
     tick();
     const t = setInterval(tick, 1200);
-    return () => { stopped = true; clearInterval(t); };
+    return () => {
+      stopped = true; clearInterval(t);
+      if (retry) clearTimeout(retry);
+      wsRef.current = null;
+      try { ws?.close(); } catch { /* noop */ }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, episodes.length]);
 
