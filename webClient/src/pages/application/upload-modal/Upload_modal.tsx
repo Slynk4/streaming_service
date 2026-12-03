@@ -12,7 +12,12 @@
 import { useState, useRef, useCallback } from "react";
 import UploadDropZone from "./Upload_modal_dropzone";
 
-const CHUNK_SIZE = 50 * 1024 * 1024; // 50 MB — safely under CF's 100 MB limit
+// Small chunks: every request must finish well inside Cloudflare's 100 s limit even on a slow or
+// stalling uplink (a stalled 50 MB chunk used to end in a 524 and restart the whole episode).
+const CHUNK_SIZE = 8 * 1024 * 1024;
+const CHUNK_TIMEOUT_MS = 90_000;
+const CHUNK_RETRIES = 5;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const VIDEO_EXTS = ["mp4", "mkv", "avi", "mov", "webm"];
 
 const isSeriePath = (phath: string) => {
@@ -161,17 +166,38 @@ export default function UploadModal({
         fd.append("chunk_size", String(CHUNK_SIZE));
         for (const [k, v] of Object.entries(extraFields)) fd.append(k, v);
 
-        const res = await fetch(UPLOAD_API, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${getToken()}` },
-          body: fd,
-        });
-
-        const payload = await res.json().catch(() => ({}));
-        if (!res.ok || payload?.success === false) {
-          throw new Error(
-            payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTPS: ${res.status})`
-          );
+        // Retry each chunk on its own (network error, timeout, 5xx/524). The server already keeps the
+        // chunks it has, so a retry only re-sends this one.
+        for (let attempt = 0; ; attempt++) {
+          if (abortRef.current) throw new Error("Upload annullato.");
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), CHUNK_TIMEOUT_MS);
+          try {
+            const res = await fetch(UPLOAD_API, {
+              method: "POST",
+              headers: { Authorization: `Bearer ${getToken()}` },
+              body: fd,
+              signal: ctrl.signal,
+            });
+            const payload = await res.json().catch(() => ({}));
+            // 409 on a retry: the first attempt did land (its response got lost) -> treat as done
+            if (res.status === 409 && attempt > 0) break;
+            if (!res.ok || payload?.success === false) {
+              const msg = payload?.errors?.[0] ?? payload?.message ?? `Errore chunk ${i} (HTTP ${res.status})`;
+              if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
+                throw Object.assign(new Error(msg), { fatal: true });
+              }
+              throw new Error(msg);
+            }
+            break;
+          } catch (e: any) {
+            if (e?.fatal || attempt >= CHUNK_RETRIES) {
+              throw new Error(e?.name === "AbortError" ? `Timeout sul chunk ${i + 1}/${total}` : (e?.message || "Errore di rete"));
+            }
+            await sleep(Math.min(1000 * 2 ** attempt, 15000));
+          } finally {
+            clearTimeout(timer);
+          }
         }
 
         onChunkProgress(i + 1, total);

@@ -286,7 +286,9 @@ async fn process(st: &AppState, mp: Multipart) -> Result<Response, Response> {
     }
 
     // ---- chunked upload ----
-    let key = format!("{film_dir_name_s}_{}", film_dir_name(&unique));
+    // The chunk count is part of the folder name: chunks cut with a different chunk size
+    // (e.g. leftovers of an old 50MB upload) must never be mixed into a new upload.
+    let key = format!("{film_dir_name_s}_{}_t{tc}", film_dir_name(&unique));
     let mut chunk_dir = tmp_root.join(format!("{key}/"));
     if !is_serie && !chunk_dir.is_dir() {
         let legacy = tmp_root.join(&film_dir_name_s);
