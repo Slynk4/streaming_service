@@ -12,7 +12,7 @@ import SocialModal, { socialApi } from "./application/social";
 
 const DB_API = "https://streamingapi.slynk.org/film.php";
 const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
-const IMDB_API = (q) => `https://imdb.iamidiotareyoutoo.com/search?q=${encodeURIComponent(q)}`;
+const IMDB_API = (q) => `https://streamingapi.slynk.org/imdb.php?q=${encodeURIComponent(q)}`;
 const getToken = () => localStorage.getItem("token") || "";
 const authHdr = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
 const apiErrorMessage = (payload, fallback = "Errore API") =>
