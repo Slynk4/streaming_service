@@ -28,3 +28,8 @@ node_modules/*
 
 #films
 server/uploads/films/*
+
+# runtime / local artifacts
+nohup.out
+*.part
+target/
