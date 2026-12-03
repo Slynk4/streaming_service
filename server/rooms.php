@@ -17,8 +17,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/connect.php';
-require_once __DIR__ . '/shared/response.php';
-require_once __DIR__ . '/shared/auth.php';
+require_once __DIR__ . '/social/bootstrap.php';
 require_once __DIR__ . '/social/friends.php';
 require_once __DIR__ . '/social/rooms.php';
 
