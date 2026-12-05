@@ -105,6 +105,7 @@ export default function UploadModal({
 
   // ── Serie state ─────────────────────────────────────────────────────────────
   const [serieFiles, setSerieFiles] = useState<File[]>([]);
+  const [skippedNames, setSkippedNames] = useState<string[]>([]);   // dropped at selection: already on the server
 
   // ── Shared state ────────────────────────────────────────────────────────────
   const [progress, setProgress] = useState(0);
@@ -119,7 +120,7 @@ export default function UploadModal({
   const switchMode = (mode: "film" | "serie") => {
     if (status === "uploading") return;
     setUploadMode(mode);
-    setFile(null); setSerieFiles([]);
+    setFile(null); setSerieFiles([]); setSkippedNames([]);
     setStatus("idle"); setErrorMsg(""); setProgress(0);
   };
 
@@ -428,9 +429,13 @@ export default function UploadModal({
         onRemoveFile={(e) => { e.stopPropagation(); setFile(null); setStatus("idle"); }}
         serieFiles={serieFiles}
         onSerieFilesSelected={(newFiles) => {
+          // Episodes already on the server are dropped right here: no queue entry, no upload.
+          const fresh = newFiles.filter((f) => !isKnownEpisode(f));
+          const dropped = newFiles.filter((f) => isKnownEpisode(f)).map((f) => f.name);
+          setSkippedNames(dropped);
           setSerieFiles((prev) => {
-            const existing = new Map(prev.map((f) => [f.name, f]));
-            newFiles.forEach((f) => existing.set(f.name, f));
+            const existing = new Map(prev.map((f) => [epKey(f.name), f]));   // same episode under two names -> keep one
+            fresh.forEach((f) => existing.set(epKey(f.name), f));
             return sortEpisodes(Array.from(existing.values()));
           });
           setStatus("idle");
@@ -444,6 +449,16 @@ export default function UploadModal({
           });
         }}
       />
+
+      {/* Skipped at selection */}
+      {isSerie && skippedNames.length > 0 && (
+        <div style={{ fontSize: 12, color: "rgba(250,204,21,.85)", lineHeight: 1.6 }}>
+          ⏭ {skippedNames.length} episod{skippedNames.length === 1 ? "io già presente saltato" : "i già presenti saltati"} (non verranno caricati):
+          {skippedNames.map((n) => (
+            <span key={n} style={{ display: "block", marginLeft: 14, color: "rgba(255,255,255,.35)" }}>• {n}</span>
+          ))}
+        </div>
+      )}
 
       {/* New-episodes notice for serie */}
       {isSerie && sortedToUpload.length > 0 && status !== "done" && (
