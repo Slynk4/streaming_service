@@ -70,7 +70,7 @@ function handleListFilms(PDO $pdo): void
     $offset   = max((int) ($_GET['offset'] ?? 0),  0);
 
     try {
-        $total = (int) $pdo->query("SELECT COUNT(*) FROM film")->fetchColumn();
+        $total = (int) $pdo->query("SELECT COUNT(*) FROM film WHERE eliminato_il IS NULL")->fetchColumn();
 
         $stmt = $pdo->prepare(
             "SELECT
@@ -82,6 +82,7 @@ function handleListFilms(PDO $pdo): void
              LEFT JOIN watchlist w ON w.filmId = f.filmId AND w.utenteId = :utenteId
              LEFT JOIN categorie c ON c.filmId = f.filmId
              LEFT JOIN genere g    ON g.genereId = c.genereId
+             WHERE f.eliminato_il IS NULL
              GROUP BY f.filmId, f.durataFilm, f.phath, watchlist, durataVista
              ORDER BY f.filmId ASC
              LIMIT :limit OFFSET :offset"
@@ -142,7 +143,7 @@ function handleGetFilm(PDO $pdo, int $filmId): void
              LEFT JOIN watchlist w ON w.filmId = f.filmId AND w.utenteId = :utenteId
              LEFT JOIN categorie c ON c.filmId = f.filmId
              LEFT JOIN genere g    ON g.genereId = c.genereId
-             WHERE f.filmId = :id
+             WHERE f.filmId = :id AND f.eliminato_il IS NULL
              GROUP BY f.filmId, f.durataFilm, f.phath, watchlist, durataVista
              LIMIT 1"
         );

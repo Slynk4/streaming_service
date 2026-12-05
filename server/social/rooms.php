@@ -58,7 +58,7 @@ function handleCreateRoom(PDO $pdo): void
     $me   = requireAuth($pdo);
     $body = getJsonBody();
     $filmId = (int)($body['filmId'] ?? 0);
-    $f = $pdo->prepare("SELECT 1 FROM film WHERE filmId = :f");
+    $f = $pdo->prepare("SELECT 1 FROM film WHERE filmId = :f AND eliminato_il IS NULL");
     $f->execute(['f' => $filmId]);
     if (!$f->fetchColumn()) jsonResponse(404, ['success' => false, 'message' => 'Film non trovato.']);
 

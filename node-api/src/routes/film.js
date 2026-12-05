@@ -7,10 +7,11 @@ import { filterBool, isNumeric, phpTrim, toFloat, toInt, toStr, strlen, basename
 import { normalizeGenresPayload, listGenres, syncFilmGenres } from '../genres.js';
 import {
   buildPublicBaseUrl, enrichFilmForStreaming, computePreferenceScore, decodePrefs,
-  deleteFilmFiles, exists, isDir,
+  isSeriePhath, exists, isDir,
 } from '../streaming.js';
 import { buildFilmDirName, buildHlsFilename } from '../video-utils.js';
 import { mapLimit } from '../plimit.js';
+import { TRASH_HOURS, trashDirOf, filmPaths, episodePaths, serieDirNameOf, moveToTrash, restoreFromTrash, purgeExpired } from '../trash.js';
 
 const FILM_SELECT = `SELECT
     f.filmId, f.durataFilm, f.phath,
@@ -94,8 +95,8 @@ export function registerFilm(app, { db, config }) {
     const limit = Math.max(Math.min(toInt(req.query.limit ?? 20), 100), 0);
     const offset = Math.max(toInt(req.query.offset ?? 0), 0);
 
-    const total = Number((await db.query('SELECT COUNT(*) AS n FROM film'))[0].n);
-    const rows = await db.query(`${FILM_SELECT} ${GROUP} ORDER BY f.filmId ASC LIMIT ? OFFSET ?`, [me.utenteId, limit, offset]);
+    const total = Number((await db.query('SELECT COUNT(*) AS n FROM film WHERE eliminato_il IS NULL'))[0].n);
+    const rows = await db.query(`${FILM_SELECT} WHERE f.eliminato_il IS NULL ${GROUP} ORDER BY f.filmId ASC LIMIT ? OFFSET ?`, [me.utenteId, limit, offset]);
 
     // independent per-film filesystem checks, bounded concurrency
     let films = await mapLimit(rows, config.fsConcurrency, (film) => enrich(film, req));
@@ -113,7 +114,7 @@ export function registerFilm(app, { db, config }) {
   app.get('/film.php/:id(\\d+)', async (req) => {
     const me = await requireAuth(db, req);
     const filmId = Number(req.params.id);
-    const rows = await db.query(`${FILM_SELECT} WHERE f.filmId = ? ${GROUP} LIMIT 1`, [me.utenteId, filmId]);
+    const rows = await db.query(`${FILM_SELECT} WHERE f.filmId = ? AND f.eliminato_il IS NULL ${GROUP} LIMIT 1`, [me.utenteId, filmId]);
     if (!rows[0]) respond(404, { success: false, message: `Film con ID ${filmId} non trovato.` });
     respond(200, { success: true, data: await enrich(rows[0], req) });
   });
@@ -250,18 +251,103 @@ export function registerFilm(app, { db, config }) {
     respond(200, { success: true, message: `Film ${filmId} aggiornato con successo.` });
   });
 
+  const trashDir = trashDirOf(config);
+  const asJson = (v) => { try { const a = JSON.parse(v); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } };
+
+  // DELETE /film.php/{id} -> film or whole series goes to the trash for 24 h (restorable), not erased
   app.delete('/film.php/:id(\\d+)', async (req) => {
-    await requireAuth(db, req);
+    const me = await requireAuth(db, req);
     const filmId = Number(req.params.id);
-    const rows = await db.query('SELECT phath FROM film WHERE filmId = ? LIMIT 1', [filmId]);
+    const rows = await db.query('SELECT phath FROM film WHERE filmId = ? AND eliminato_il IS NULL LIMIT 1', [filmId]);
     if (!rows[0]) respond(404, { success: false, message: `Film con ID ${filmId} non trovato.` });
 
-    await withTx(db, async (tx) => {
-      await tx.query('DELETE FROM watchlist WHERE filmId = ?', [filmId]);
-      await tx.query('DELETE FROM categorie WHERE filmId = ?', [filmId]);
-      await tx.query('DELETE FROM film WHERE filmId = ?', [filmId]);
+    const rels = await filmPaths(filmsDir, rows[0].phath);
+    const ins = await db.query(
+      `INSERT INTO cestino (tipo, filmId, nome, percorsi, eliminato_da, scade_il)
+       VALUES ('film', ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ${TRASH_HOURS} HOUR))`,
+      [filmId, String(rows[0].phath), JSON.stringify(rels), me.utenteId],
+    );
+    const cestinoId = ins.insertId;
+    try {
+      await moveToTrash(filmsDir, trashDir, cestinoId, rels);
+    } catch (e) {
+      await db.query('DELETE FROM cestino WHERE cestinoId = ?', [cestinoId]);
+      throw e;
+    }
+    await db.query('UPDATE film SET eliminato_il = NOW() WHERE filmId = ?', [filmId]);
+    await db.query('UPDATE stanza SET attiva = 0 WHERE filmId = ?', [filmId]); // close watch-party rooms of this film
+    respond(200, {
+      success: true,
+      message: `Film ${filmId} spostato nel cestino. Si può ripristinare entro ${TRASH_HOURS} ore.`,
+      data: { cestinoId, hours: TRASH_HOURS },
     });
-    await deleteFilmFiles(filmsDir, rows[0].phath);
-    respond(200, { success: true, message: `Film ${filmId} eliminato con successo.` });
+  });
+
+  // DELETE /film.php/{id}/episodes?filename=ep_17.mp4 -> one episode to the trash for 24 h
+  app.delete('/film.php/:id(\\d+)/episodes', async (req) => {
+    const me = await requireAuth(db, req);
+    const filmId = Number(req.params.id);
+    const filename = String(req.query.filename ?? '');
+    const rows = await db.query('SELECT phath FROM film WHERE filmId = ? AND eliminato_il IS NULL LIMIT 1', [filmId]);
+    if (!rows[0]) respond(404, { success: false, message: `Film con ID ${filmId} non trovato.` });
+    if (!isSeriePhath(rows[0].phath) && !(await isDir(path.join(filmsDir, serieDirNameOf(rows[0].phath))))) {
+      respond(422, { success: false, message: 'Questo elemento non è una serie.' });
+    }
+    const rels = await episodePaths(filmsDir, serieDirNameOf(rows[0].phath), filename);
+    if (!rels.length) respond(404, { success: false, message: `Episodio ${filename} non trovato.` });
+
+    const ins = await db.query(
+      `INSERT INTO cestino (tipo, filmId, nome, percorsi, eliminato_da, scade_il)
+       VALUES ('episodio', ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ${TRASH_HOURS} HOUR))`,
+      [filmId, filename, JSON.stringify(rels), me.utenteId],
+    );
+    const cestinoId = ins.insertId;
+    try {
+      await moveToTrash(filmsDir, trashDir, cestinoId, rels);
+    } catch (e) {
+      await db.query('DELETE FROM cestino WHERE cestinoId = ?', [cestinoId]);
+      throw e;
+    }
+    respond(200, {
+      success: true,
+      message: `Episodio ${filename} spostato nel cestino. Si può ripristinare entro ${TRASH_HOURS} ore.`,
+      data: { cestinoId, hours: TRASH_HOURS },
+    });
+  });
+
+  // GET /film.php/trash -> what can still be restored
+  app.get('/film.php/trash', async (req) => {
+    await requireAuth(db, req);
+    await purgeExpired(db, config, req.log); // lazy cleanup of what expired
+    const rows = await db.query(
+      `SELECT c.cestinoId, c.tipo, c.filmId, c.nome, f.phath,
+              TIMESTAMPDIFF(SECOND, NOW(), c.scade_il) AS secondi
+         FROM cestino c JOIN film f ON f.filmId = c.filmId
+        WHERE c.scade_il > NOW()
+        ORDER BY c.cestinoId DESC`,
+    );
+    respond(200, {
+      success: true,
+      data: rows.map((r) => ({
+        cestinoId: Number(r.cestinoId),
+        type: r.tipo,
+        filmId: Number(r.filmId),
+        name: String(r.nome),
+        serie: r.tipo === 'episodio' ? String(r.phath) : null,
+        secondsLeft: Math.max(0, Number(r.secondi)),
+      })),
+    });
+  });
+
+  // POST /film.php/trash/{cestinoId}/restore
+  app.post('/film.php/trash/:cid(\\d+)/restore', async (req) => {
+    await requireAuth(db, req);
+    const cid = Number(req.params.cid);
+    const rows = await db.query('SELECT tipo, filmId, percorsi FROM cestino WHERE cestinoId = ? AND scade_il > NOW() LIMIT 1', [cid]);
+    if (!rows[0]) respond(404, { success: false, message: 'Elemento non trovato nel cestino (forse sono passate 24 ore).' });
+    await restoreFromTrash(filmsDir, trashDir, cid, asJson(rows[0].percorsi));
+    if (rows[0].tipo === 'film') await db.query('UPDATE film SET eliminato_il = NULL WHERE filmId = ?', [rows[0].filmId]);
+    await db.query('DELETE FROM cestino WHERE cestinoId = ?', [cid]);
+    respond(200, { success: true, message: 'Ripristinato.', data: { filmId: Number(rows[0].filmId), type: rows[0].tipo } });
   });
 }

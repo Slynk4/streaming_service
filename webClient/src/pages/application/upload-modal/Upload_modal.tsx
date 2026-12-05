@@ -11,6 +11,7 @@
 
 import { useState, useRef, useCallback } from "react";
 import UploadDropZone from "./Upload_modal_dropzone";
+import { extractEpNum } from "../episodeNumber";
 
 // Small chunks: every request must finish well inside Cloudflare's 100 s limit even on a slow or
 // stalling uplink (a stalled 50 MB chunk used to end in a 524 and restart the whole episode).
@@ -32,16 +33,6 @@ const epKey = (name: string) =>
 const epDirOf = (ep: any): string | null => {
   const parts = String(ep?.sourcePath ?? "").split("/");
   return parts.length >= 5 ? decodeURIComponent(parts[3]).toLowerCase() : null;
-};
-
-/** Extract episode number from a filename for sorting (matches PHP logic). */
-const extractEpNum = (name: string): number => {
-  let m: RegExpMatchArray | null;
-  if ((m = name.match(/s\d+e(\d+)/i))) return parseInt(m[1]);
-  if ((m = name.match(/(?:ep?isode?[_\-\s]?)(\d+)/i))) return parseInt(m[1]);
-  if ((m = name.match(/^(\d+)[^0-9]/))) return parseInt(m[1]);
-  if ((m = name.match(/(\d+)/))) return parseInt(m[1]);
-  return Infinity;
 };
 
 const sortEpisodes = (files: File[]) =>

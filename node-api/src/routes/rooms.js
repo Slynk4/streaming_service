@@ -22,7 +22,7 @@ export function registerRooms(app, { db, hub }) {
     const me = await requireAuth(db, req);
     const body = req.body;
     const filmId = toInt(body.filmId ?? 0);
-    const f = await db.query('SELECT 1 FROM film WHERE filmId = ?', [filmId]);
+    const f = await db.query('SELECT 1 FROM film WHERE filmId = ? AND eliminato_il IS NULL', [filmId]);
     if (!f.length) respond(404, { success: false, message: 'Film non trovato.' });
 
     // One active room per host: close the previous ones

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import Hls from "hls.js";
 import { socialApi, roomLinkUrl, socialBase } from "./social";
+import { episodeLabels } from "./episodeNumber";
 
 // ─── Episode progress encoding ────────────────────────────────────────────────
 // durataVista = episodeIndex * EP_SLOT + secondsInEpisode
@@ -26,6 +27,8 @@ function StreamingPage({
   room,
   onLeaveRoom,
   onCreateRoom,
+  onDeleteEpisode,
+  onDeleteSerie,
 }: {
   film: any,
   imdb: any,
@@ -38,6 +41,8 @@ function StreamingPage({
   room?: any,
   onLeaveRoom?: () => void,
   onCreateRoom?: (snap: { episode: number, position: number, playing: boolean }) => void,
+  onDeleteEpisode?: (filename: string) => Promise<boolean> | void,
+  onDeleteSerie?: () => void,
 }) {
   const isSerie = !!film?.isSerie;
   const episodes: any[] = Array.isArray(film?.episodes) ? film.episodes : [];
@@ -79,6 +84,14 @@ function StreamingPage({
   }, [film?.filmId]);
 
   const currentEp = isSerie ? episodes[currentEpIdx] ?? null : null;
+  // after a delete the list gets shorter: keep the selected index valid
+  useEffect(() => {
+    if (isSerie && episodes.length > 0 && currentEpIdx > episodes.length - 1) setCurrentEpIdx(episodes.length - 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [episodes.length]);
+  // number shown for each episode = the number in its file name (ep_17.mp4 -> 17)
+  const epLabels = useMemo(() => episodeLabels(episodes.map((e: any) => String(e.filename ?? ""))), [episodes]);
+  const epLabel = (i: number) => epLabels[i] ?? i + 1;
 
   // Watch progress for display (episode-aware)
   const watchedSeconds = isSerie
@@ -458,6 +471,26 @@ function StreamingPage({
                 ➕ Aggiungi Episodi{episodes.length > 0 ? ` (${episodes.length} caricati)` : ""}
               </button>
             )}
+            {isSerie && currentEp && onDeleteEpisode && (
+              <button
+                className="btn btn-danger"
+                style={{ padding: "9px 14px", fontSize: 14, alignSelf: "end" }}
+                title="Sposta questo episodio nel cestino (ripristinabile per 24 ore)"
+                onClick={() => onDeleteEpisode(currentEp.filename)}
+              >
+                🗑 Elimina episodio
+              </button>
+            )}
+            {isSerie && onDeleteSerie && (
+              <button
+                className="btn btn-danger"
+                style={{ padding: "9px 14px", fontSize: 14, alignSelf: "end" }}
+                title="Sposta tutta la serie nel cestino (ripristinabile per 24 ore)"
+                onClick={onDeleteSerie}
+              >
+                🗑 Elimina serie
+              </button>
+            )}
             <button className="btn btn-ghost" style={{ padding: "9px auto", fontSize: 14, maxWidth: 400, alignSelf: "end" }} onClick={onBack}> ← Libreria </button>
           </div>
 
@@ -468,7 +501,7 @@ function StreamingPage({
           </p>
           {!isMobile && isSerie && currentEp && (
             <p style={{ margin: 0, fontSize: 11, color: "#a5b4fc", fontWeight: 600 }}>
-              Ep {currentEpIdx + 1} — {currentEp.filename}
+              Ep {epLabel(currentEpIdx)} — {currentEp.filename}
             </p>
           )}
           {!isMobile && aka && (
@@ -595,7 +628,7 @@ function StreamingPage({
               ← Ep precedente
             </button>
             <span style={{ flex: 1, textAlign: "center", fontSize: 13, color: "rgba(255,255,255,.5)" }}>
-              Episodio {currentEpIdx + 1} / {episodes.length}
+              Episodio {epLabel(currentEpIdx)} ({currentEpIdx + 1} / {episodes.length})
             </span>
             <button
               className="btn btn-ghost"
@@ -636,7 +669,7 @@ function StreamingPage({
                   whiteSpace: "nowrap",
                 }}
               >
-                ep{i + 1}
+                ep{epLabel(i)}
               </button>
             ))}
           </div>

@@ -9,6 +9,7 @@ import ViewModal from "./application/modal";
 import UploadModal from "./application/upload-modal/Upload_modal";
 import StreamingPage from "./application/streaming_page";
 import SocialModal, { socialApi } from "./application/social";
+import TrashModal from "./application/trash_modal";
 
 const DB_API = "https://streamingapi.slynk.org/film.php";
 const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
@@ -33,6 +34,7 @@ export default function FilmApp({ onLogout }) {
   const [search, setSearch] = useState("");
   const [room, setRoom] = useState(null);          // active watch-party room payload
   const [socialOpen, setSocialOpen] = useState(false);
+  const [trashOpen, setTrashOpen] = useState(false);
   const [roomSnap, setRoomSnap] = useState(null);   // player state when creating a room
 
   const isUnauthorized = (status, payload) =>
@@ -124,14 +126,29 @@ export default function FilmApp({ onLogout }) {
   };
 
   // ── Toast helper ──────────────────────────────────────────────────────
-  const showToast = (msg, ok = true) => {
-    setToast({ msg, ok });
-    setTimeout(() => setToast(null), 3500);
+  const showToast = (msg, ok = true, action = null) => {
+    setToast({ msg, ok, action });
+    setTimeout(() => setToast((t) => (t && t.msg === msg ? null : t)), action ? 10000 : 3500);
+  };
+
+  // ── Trash: deleted items stay restorable for 24 h ─────────────────────
+  const restoreFromTrash = async (item) => {
+    try {
+      const res = await fetch(`${DB_API}/trash/${item.cestinoId}/restore`, { method: "POST", headers: authHdr() });
+      const payload = await res.json();
+      if (isUnauthorized(res.status, payload)) { onLogout(); return; }
+      if (!res.ok || !payload?.success) throw new Error(apiErrorMessage(payload, "Errore ripristino"));
+      showToast(item.type === "episodio" ? `Episodio ${item.name} ripristinato` : "Ripristinato");
+      await loadFilms();
+      if (item.type === "episodio") refreshFilmStatus(item.filmId);
+    } catch (e) {
+      showToast(e.message, false);
+    }
   };
 
   // ── CRUD ──────────────────────────────────────────────────────────────
   const deleteFilm = async (filmId) => {
-    if (!confirm("Eliminare questo film?")) return;
+    if (!confirm("Spostare nel cestino? Potrai ripristinarlo entro 24 ore, poi verrà cancellato definitivamente.")) return;
     try {
       const res = await fetch(`${DB_API}/${filmId}`, { method: "DELETE", headers: authHdr() });
       const payload = await res.json();
@@ -140,11 +157,30 @@ export default function FilmApp({ onLogout }) {
         return;
       }
       if (!res.ok || !payload?.success) throw new Error(apiErrorMessage(payload, "Errore eliminazione"));
-      showToast("Film eliminato");
+      const cestinoId = payload?.data?.cestinoId;
+      showToast("Spostato nel cestino (24 ore)", true, cestinoId ? { label: "Annulla", run: () => restoreFromTrash({ cestinoId, type: "film" }) } : null);
       setFilms(f => f.filter(x => x.filmId !== filmId));
+      if (streaming?.film?.filmId === filmId) setStreaming(null);
       setModal(null);
     } catch (e) {
       showToast(e.message, false);
+    }
+  };
+
+  const deleteEpisode = async (filmId, filename) => {
+    if (!confirm(`Spostare l'episodio ${filename} nel cestino? Potrai ripristinarlo entro 24 ore.`)) return false;
+    try {
+      const res = await fetch(`${DB_API}/${filmId}/episodes?filename=${encodeURIComponent(filename)}`, { method: "DELETE", headers: authHdr() });
+      const payload = await res.json();
+      if (isUnauthorized(res.status, payload)) { onLogout(); return false; }
+      if (!res.ok || !payload?.success) throw new Error(apiErrorMessage(payload, "Errore eliminazione episodio"));
+      const cestinoId = payload?.data?.cestinoId;
+      showToast(`Episodio ${filename} nel cestino (24 ore)`, true, cestinoId ? { label: "Annulla", run: () => restoreFromTrash({ cestinoId, type: "episodio", name: filename, filmId }) } : null);
+      await refreshFilmStatus(filmId);
+      return true;
+    } catch (e) {
+      showToast(e.message, false);
+      return false;
     }
   };
 
@@ -313,7 +349,17 @@ export default function FilmApp({ onLogout }) {
         films={films}
         onLogout={onLogout}
         onSocial={() => { setRoomSnap(null); setSocialOpen(true); }}
+        onTrash={() => setTrashOpen(true)}
       />
+
+      {trashOpen && (
+        <TrashModal
+          DB_API={DB_API}
+          authHdr={authHdr}
+          onClose={() => setTrashOpen(false)}
+          onRestore={restoreFromTrash}
+        />
+      )}
 
       {socialOpen && (
         <SocialModal
@@ -336,6 +382,8 @@ export default function FilmApp({ onLogout }) {
             room={room}
             onCreateRoom={(snap) => { setRoomSnap(snap); setSocialOpen(true); }}
             onLeaveRoom={leaveRoom}
+            onDeleteEpisode={(filename) => deleteEpisode(streaming.film.filmId, filename)}
+            onDeleteSerie={() => deleteFilm(streaming.film.filmId)}
             onBack={() => { if (room) leaveRoom(); setStreaming(null); }}
             onWatchProgress={(seconds) => syncWatchingState(streaming.film.filmId, seconds, false)}
             onWatchEnded={(seconds) => syncWatchingState(streaming.film.filmId, seconds, true)}
@@ -520,6 +568,14 @@ export default function FilmApp({ onLogout }) {
       {toast && (
         <div className={`toast ${toast.ok ? "toast-ok" : "toast-err"}`}>
           {toast.msg}
+          {toast.action && (
+            <button
+              onClick={() => { const a = toast.action; setToast(null); a.run(); }}
+              style={{ marginLeft: 14, background: "none", border: "none", color: "inherit", fontWeight: 700, textDecoration: "underline", cursor: "pointer" }}
+            >
+              {toast.action.label}
+            </button>
+          )}
         </div>
       )}
     </div>

@@ -6,14 +6,16 @@ export default function Header({
     search,
     films,
     onLogout,
-    onSocial
+    onSocial,
+    onTrash
 }: {
     setModal: any,
     setSearch: any,
     search: string,
     films: any,
     onLogout: () => void,
-    onSocial?: () => void
+    onSocial?: () => void,
+    onTrash?: () => void
 }) {
     return (
         <header style={{
@@ -79,6 +81,10 @@ export default function Header({
 
             <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={onSocial}>
                 👥 Amici
+            </button>
+
+            <button className="btn btn-ghost" style={{ flexShrink: 0 }} onClick={onTrash} title="Elementi eliminati (ripristinabili per 24 ore)">
+                🗑 Cestino
             </button>
 
             <button

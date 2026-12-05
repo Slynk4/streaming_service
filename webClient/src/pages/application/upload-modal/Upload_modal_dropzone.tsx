@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { useCallback, useRef } from "react";
 import { useDropzone } from "react-dropzone";
+import { episodeLabels } from "../episodeNumber";
 
 const VIDEO_EXTS = ["mp4", "mkv", "avi", "mov", "webm"];
 const isVideoFile = (f: File) => {
@@ -123,6 +124,8 @@ function SerieDropZone({
     e.target.value = "";
   };
 
+  const labels = episodeLabels(files.map((f) => f.name));
+
   return (
     <div>
       {/* hidden folder input */}
@@ -186,7 +189,7 @@ function SerieDropZone({
               <span style={{ fontSize: 16, flexShrink: 0 }}>🎬</span>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontSize: 12, fontWeight: 600, color: "#e6f0ed", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  Ep {i + 1} — {f.name}
+                  Ep {labels[i]} — {f.name}
                 </p>
                 <p style={{ fontSize: 10, color: "rgba(255,255,255,.3)", marginTop: 1 }}>
                   {(f.size / 1024 / 1024).toFixed(1)} MB

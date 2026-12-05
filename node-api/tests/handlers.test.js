@@ -191,7 +191,7 @@ test('film list: enrichment from disk, pagination params, preference sort', asyn
   await fs.rm(root, { recursive: true });
 });
 
-test('film delete removes files; sync inserts new entries', async () => {
+test('sync inserts new entries and skips known folders', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'up-'));
   const films = path.join(root, 'films');
   await fs.mkdir(path.join(films, 'Old'), { recursive: true });
@@ -212,10 +212,6 @@ test('film delete removes files; sync inserts new entries', async () => {
   const ins = db.calls.filter((c) => c.sql.startsWith('INSERT INTO film'));
   assert.deepEqual(ins.map((c) => c.params), [['new.mp4']]);
 
-  res = await a.inject({ method: 'DELETE', url: '/film.php/7', headers: AUTH });
-  assert.equal(res.statusCode, 200);
-  assert.equal(json(res).message, 'Film 7 eliminato con successo.');
-  assert.deepEqual((await fs.readdir(films)).sort(), ['.hidden', 'NewFilm', 'dandadan_mp4', 'junk.ts', 'new.mp4'].sort());
   await a.close();
   await fs.rm(root, { recursive: true });
 });
