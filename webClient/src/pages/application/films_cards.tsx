@@ -76,9 +76,15 @@ function FilmCard({
             </div>
           )}
 
-          <div className="card-actions" onClick={e => e.stopPropagation()}>
-            {!locked && <button className="btn btn-ghost btn-sm"  onClick={onEdit}>✏</button>}
-            {!locked && <button className="btn btn-upload btn-sm" onClick={onUpload}>⬆ File</button>}
+          <button
+            className="btn btn-ghost btn-sm card-info-btn"
+            title="Dettagli"
+            onClick={e => { e.stopPropagation(); onView(); }}
+          >ⓘ</button>
+
+          <div className="card-actions">
+            {!locked && <button className="btn btn-ghost btn-sm"  onClick={e => { e.stopPropagation(); onEdit(); }}>✏</button>}
+            {!locked && <button className="btn btn-upload btn-sm" onClick={e => { e.stopPropagation(); onUpload(); }}>⬆ File</button>}
           </div>
         </div>
 

@@ -41,7 +41,7 @@ const App = () => {
   const logout = async () => {
     const token = localStorage.getItem('token') || '';
     try {
-      await fetch('http://streamingapi.slynk.org/login.php/logout', {
+      await fetch('https://streamingapi.slynk.org/login.php/logout', {
         method: 'POST',
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: 'include',
@@ -92,7 +92,7 @@ const App = () => {
         )}
 
         {page === 'register' && (
-          <Register onSwitch={() => switchPage('login')} onSuccess={goToApp}/>
+          <Register onSwitch={() => switchPage('login')} onSuccess={() => switchPage('login')} />
         )}
 
         {page === 'app' && (

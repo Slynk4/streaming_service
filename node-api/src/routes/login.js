@@ -117,7 +117,37 @@ export function registerLogin(app, { db, config }) {
 
   app.get('/login.php/profile', async (req) => {
     const me = await requireAuth(db, req);
-    respond(200, { success: true, data: { utenteId: me.utenteId, email: me.email } });
+    const rows = await db.query('SELECT userName FROM utente WHERE utenteId = ? LIMIT 1', [me.utenteId]);
+    respond(200, { success: true, data: { utenteId: me.utenteId, email: me.email, userName: rows[0]?.userName ?? null } });
+  });
+
+  // PUT /login.php/profile { userName } -> change display name (max 20 chars)
+  app.put('/login.php/profile', async (req) => {
+    const me = await requireAuth(db, req);
+    const userName = phpTrim(req.body?.userName);
+    if (userName === '') respond(422, { success: false, message: 'Validazione fallita.', errors: ['userName e obbligatorio.'] });
+    if (strlen(userName) > 20) respond(422, { success: false, message: 'Validazione fallita.', errors: ['userName deve avere al massimo 20 caratteri.'] });
+    await db.query('UPDATE utente SET userName = ? WHERE utenteId = ?', [userName, me.utenteId]);
+    respond(200, { success: true, message: 'Username aggiornato.', data: { utenteId: me.utenteId, email: me.email, userName } });
+  });
+
+  // POST /login.php/password { current, next } -> change password (keeps current session)
+  app.post('/login.php/password', async (req) => {
+    const me = await requireAuth(db, req);
+    const current = toStr(req.body?.current);
+    const next = toStr(req.body?.next);
+    const errors = [];
+    if (current === '') errors.push('current e obbligatoria.');
+    if (next === '') errors.push('next e obbligatoria.');
+    else if (strlen(next) < 6) errors.push('La nuova password deve avere almeno 6 caratteri.');
+    else if (strlen(next) > 72) errors.push('La nuova password deve avere al massimo 72 caratteri.');
+    if (errors.length) respond(422, { success: false, message: 'Validazione fallita.', errors });
+    const rows = await db.query('SELECT passwoard FROM utente WHERE utenteId = ? LIMIT 1', [me.utenteId]);
+    if (!(await verifyPassword(current, rows[0]?.passwoard))) {
+      respond(403, { success: false, message: 'Password attuale errata.' });
+    }
+    await db.query('UPDATE utente SET passwoard = ? WHERE utenteId = ?', [await hashPassword(next), me.utenteId]);
+    respond(200, { success: true, message: 'Password aggiornata.' });
   });
 
   app.delete('/login.php/account', async (req, reply) => {

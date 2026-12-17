@@ -29,9 +29,12 @@ export default function TrashModal({ DB_API, authHdr, onClose, onRestore }) {
 
   const restore = async (it) => {
     setBusy(it.cestinoId);
-    await onRestore(it);   // shows its own toast and refreshes the library
-    setBusy(null);
-    load();
+    try {
+      await onRestore(it);   // shows its own toast and refreshes the library
+    } finally {
+      setBusy(null);
+      load();
+    }
   };
 
   return (

@@ -33,7 +33,7 @@ test('rolling expiry + profile', async () => {
   const db = mockDb(authHandlers(5));
   const a = await app(db);
   const res = await a.inject({ url: '/login.php/profile', headers: AUTH });
-  assert.deepEqual(json(res).data, { utenteId: 5, email: 'a@b.it' });
+  assert.deepEqual(json(res).data, { utenteId: 5, email: 'a@b.it', userName: null });
   const upd = db.calls.find((c) => c.sql.startsWith('UPDATE utente SET token_expires'));
   assert.match(upd.params[0], /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/);
   assert.equal(upd.params[1], 5);
@@ -316,3 +316,35 @@ test('imdb proxy with injected fetch (no envelope)', async () => {
 import { buildApp } from '../src/app.js';
 import { testConfig } from './helpers.js';
 const buildAppWithFetch = (fetchImpl) => buildApp({ db: mockDb(), config: testConfig(), fetchImpl });
+
+test('profile: update username validates and stores', async () => {
+  const db = mockDb(authHandlers(5));
+  const a = await app(db);
+  let res = await a.inject({ method: 'PUT', url: '/login.php/profile', headers: AUTH, payload: { userName: '  ' } });
+  assert.equal(res.statusCode, 422);
+  res = await a.inject({ method: 'PUT', url: '/login.php/profile', headers: AUTH, payload: { userName: 'x'.repeat(21) } });
+  assert.equal(res.statusCode, 422);
+  res = await a.inject({ method: 'PUT', url: '/login.php/profile', headers: AUTH, payload: { userName: ' Mario ' } });
+  assert.equal(res.statusCode, 200);
+  assert.equal(json(res).data.userName, 'Mario');
+  const upd = db.calls.find((c) => c.sql.startsWith('UPDATE utente SET userName'));
+  assert.deepEqual(upd.params, ['Mario', 5]);
+  await a.close();
+});
+
+test('password change: wrong current -> 403, ok -> stores $2y$ hash', async () => {
+  const hash = await bcrypt.hash('oldpass1', 4);
+  const db = mockDb([...authHandlers(5), ['SELECT passwoard', [{ passwoard: hash }]]]);
+  const a = await app(db);
+  const url = '/login.php/password';
+  let res = await a.inject({ method: 'POST', url, headers: AUTH, payload: { current: 'nope', next: 'newpass1' } });
+  assert.equal(res.statusCode, 403);
+  res = await a.inject({ method: 'POST', url, headers: AUTH, payload: { current: 'oldpass1', next: '123' } });
+  assert.equal(res.statusCode, 422);
+  res = await a.inject({ method: 'POST', url, headers: AUTH, payload: { current: 'oldpass1', next: 'newpass1' } });
+  assert.equal(res.statusCode, 200);
+  const upd = db.calls.find((c) => c.sql.startsWith('UPDATE utente SET passwoard'));
+  assert.match(upd.params[0], /^\$2y\$10\$/);
+  assert.equal(upd.params[1], 5);
+  await a.close();
+});

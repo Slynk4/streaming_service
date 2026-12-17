@@ -6,7 +6,7 @@ export const socialBase = () => BASE;
 const getToken = () => localStorage.getItem("token") || "";
 const hdr = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${getToken()}` });
 
-export async function socialApi(path, method = "GET", body) {
+export async function socialApi(path: string, method = "GET", body?: unknown) {
   const res = await fetch(`${BASE}/${path}`, {
     method,
     headers: hdr(),

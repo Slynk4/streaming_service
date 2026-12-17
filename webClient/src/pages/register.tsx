@@ -27,6 +27,7 @@ const Register = ({ onSwitch, onSuccess }: RegisterProps) => {
     e.preventDefault();
     setMessage(null);
     if (password !== confirm) { setMessage({ text: 'Le password non coincidono.', type: 'error' }); return; }
+    if (password.length < 6) { setMessage({ text: 'La password deve avere almeno 6 caratteri.', type: 'error' }); return; }
     setLoading(true);
     try {
       const response = await fetch('https://streamingapi.slynk.org/login.php/register', {

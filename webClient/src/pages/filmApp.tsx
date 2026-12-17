@@ -3,6 +3,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import "./index.css";
 
 import Header from '../pages/application/header';
+import Sidebar from './application/sidebar';
+import AccountPage from './application/account_page';
 import FilmCard from "./application/films_cards";
 import FormModal from "./application/Form_modal";
 import ViewModal from "./application/modal";
@@ -35,6 +37,7 @@ export default function FilmApp({ onLogout }) {
   const [room, setRoom] = useState(null);          // active watch-party room payload
   const [socialOpen, setSocialOpen] = useState(false);
   const [trashOpen, setTrashOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [roomSnap, setRoomSnap] = useState(null);   // player state when creating a room
 
   const isUnauthorized = (status, payload) =>
@@ -342,15 +345,21 @@ export default function FilmApp({ onLogout }) {
 
     <div style={{ minHeight: "100vh", background: "#0b0f0e", color: "#e6f0ed", fontFamily: "'Inter',sans-serif" }}>
 
-      <Header
-        setModal={setModal}
-        setSearch={setSearch}
-        search={search}
-        films={films}
-        onLogout={onLogout}
+      <Sidebar
+        active={accountOpen ? "account" : "home"}
+        onHome={() => {
+          if (room) leaveRoom();
+          setStreaming(null);
+          setAccountOpen(false);
+        }}
         onSocial={() => { setRoomSnap(null); setSocialOpen(true); }}
         onTrash={() => setTrashOpen(true)}
+        onAdd={() => setModal({ type: "form", film: { durataFilm: "", phath: "" } })}
+        onAccount={() => setAccountOpen(true)}
       />
+
+      <div className="app-shell">
+      <Header setSearch={setSearch} search={search} films={films} />
 
       {trashOpen && (
         <TrashModal
@@ -372,8 +381,9 @@ export default function FilmApp({ onLogout }) {
         />
       )}
 
-      <main style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }}>
-        {streaming && (
+      <main className="app-main" style={{ padding: 24, maxWidth: 1400, margin: "0 auto" }}>
+        {accountOpen && <AccountPage onLogout={onLogout} />}
+        {!accountOpen && streaming && (
           <StreamingPage
             film={streaming.film}
             imdb={streaming.imdb}
@@ -395,7 +405,7 @@ export default function FilmApp({ onLogout }) {
           />
         )}
 
-        {!streaming && (
+        {!accountOpen && !streaming && (
           <>
             {!loading && !error && !search && personalizedFeed.length > 0 && (
               <section style={{ marginBottom: 24 }}>
@@ -497,6 +507,7 @@ export default function FilmApp({ onLogout }) {
                     delay={i * 35}
                     pathToQuery={() => pathToQuery(film.phath)}
                     onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                    onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                     onEdit={() => setModal({ type: "form", film: { ...film } })}
                     onUpload={() => setModal({ type: "upload", film })}
                   />
@@ -506,6 +517,7 @@ export default function FilmApp({ onLogout }) {
           </>
         )}
       </main>
+      </div>
 
       {/* Modals */}
       {modal && (
