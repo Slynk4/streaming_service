@@ -41,6 +41,8 @@ services:
     volumes:
       - ./webClient:/app
       - /app/node_modules
+    environment:
+      DISABLE_HMR: "1"   # dev server is the live site: no live-reload socket (it reloads the page whenever it reconnects)
     ports:
       - "5200:5200"
     command: sh -c "npm install --legacy-peer-deps && npm run dev -- --host 0.0.0.0 --port 5200"
