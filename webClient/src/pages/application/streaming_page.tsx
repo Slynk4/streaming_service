@@ -106,6 +106,9 @@ function StreamingPage({
   const lastSentRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const hasSeekedRef = useRef(false);
+  // Resume position is captured when the film/episode changes. It must NOT be an effect dependency:
+  // durataVista is updated every few seconds while watching and would rebuild the player each time.
+  const resumeRef = useRef(resumeSeconds);
 
   const [useMp4Fallback, setUseMp4Fallback] = useState(false);
   const [buffering, setBuffering] = useState(true);
@@ -160,6 +163,7 @@ function StreamingPage({
     setInfoMsg(null);
     setResolvedHlsUrl(null);
     hasSeekedRef.current = false;
+    resumeRef.current = resumeSeconds;
     lastSentRef.current = 0;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [film?.filmId, currentEpIdx]);
@@ -260,10 +264,10 @@ function StreamingPage({
 
     const onLoadedData = () => { if (!cancelled) { setBuffering(false); setErrorMsg(null); tryAutoplay(); } };
     const onLoadedMetadata = () => {
-      if (cancelled || room || hasSeekedRef.current || resumeSeconds <= 0) return;
+      if (cancelled || room || hasSeekedRef.current || resumeRef.current <= 0) return;
       const dur = Number(video.duration || 0);
       if (dur > 0) {
-        video.currentTime = Math.max(0, Math.min(resumeSeconds, Math.max(0, dur - 2)));
+        video.currentTime = Math.max(0, Math.min(resumeRef.current, Math.max(0, dur - 2)));
         hasSeekedRef.current = true;
       }
     };
@@ -321,7 +325,7 @@ function StreamingPage({
       video.removeEventListener("playing", onPlaying);
       video.removeEventListener("error", onNativeError);
     };
-  }, [mp4Url, resumeSeconds, streamUrl, useMp4Fallback]);
+  }, [mp4Url, streamUrl, useMp4Fallback]);
 
   // ── Watch party sync ──────────────────────────────────────────────────────
   // Every member's play/pause/seek/episode input is POSTed to the room; everyone

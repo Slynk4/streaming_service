@@ -106,7 +106,10 @@ export default function UploadModal({
   const [errorMsg, setErrorMsg] = useState("");
   const [currentChunk, setCurrentChunk] = useState(0);
   const [totalChunks, setTotalChunks] = useState(0);
-  const abortRef = useRef(false);
+  // Each upload gets its own run id; cancel() bumps the counter so a stale loop stops by itself
+  // even if a new upload has started meanwhile (a shared boolean would be reset by the new run).
+  const runRef = useRef(0);
+  const ctrlRef = useRef<AbortController | null>(null);
 
   const switchMode = (mode: "film" | "serie") => {
     if (status === "uploading") return;
@@ -153,13 +156,15 @@ export default function UploadModal({
       targetFile: File,
       filenameOverride: string,
       extraFields: Record<string, string>,
-      onChunkProgress: (sent: number, total: number) => void
+      onChunkProgress: (sent: number, total: number) => void,
+      run: number
     ) => {
+      const cancelled = () => runRef.current !== run;
       const total = Math.ceil(targetFile.size / CHUNK_SIZE);
       setTotalChunks(total);
 
       for (let i = 0; i < total; i++) {
-        if (abortRef.current) throw new Error("Upload annullato.");
+        if (cancelled()) throw new Error("Upload annullato.");
         setCurrentChunk(i + 1);
 
         const start = i * CHUNK_SIZE;
@@ -177,8 +182,9 @@ export default function UploadModal({
         // Retry each chunk on its own (network error, timeout, 5xx/524). The server already keeps the
         // chunks it has, so a retry only re-sends this one.
         for (let attempt = 0; ; attempt++) {
-          if (abortRef.current) throw new Error("Upload annullato.");
+          if (cancelled()) throw new Error("Upload annullato.");
           const ctrl = new AbortController();
+          ctrlRef.current = ctrl;
           const timer = setTimeout(() => ctrl.abort(), CHUNK_TIMEOUT_MS);
           try {
             const res = await fetch(UPLOAD_API, {
@@ -202,6 +208,7 @@ export default function UploadModal({
             }
             break;
           } catch (e: any) {
+            if (cancelled()) throw new Error("Upload annullato.");
             if (e?.duplicate) throw e;
             if (e?.fatal || attempt >= CHUNK_RETRIES) {
               throw new Error(e?.name === "AbortError" ? `Timeout sul chunk ${i + 1}/${total}` : (e?.message || "Errore di rete"));
@@ -212,6 +219,7 @@ export default function UploadModal({
           }
         }
 
+        if (cancelled()) throw new Error("Upload annullato.");
         onChunkProgress(i + 1, total);
       }
     },
@@ -221,7 +229,7 @@ export default function UploadModal({
   // ── Film upload ──────────────────────────────────────────────────────────────
   const uploadFilm = useCallback(async () => {
     if (!file) return;
-    abortRef.current = false;
+    const run = ++runRef.current;
     setStatus("uploading");
     setErrorMsg("");
     setProgress(0);
@@ -233,9 +241,9 @@ export default function UploadModal({
           setStatus("done");
           setTimeout(() => onDone(1), 600);
         }
-      });
+      }, run);
     } catch (e: any) {
-      if (!abortRef.current) {
+      if (runRef.current === run) {
         setStatus("error");
         setErrorMsg(e?.duplicate ? "Questo file è già sul server: caricamento saltato." : (e instanceof Error ? e.message : "Errore sconosciuto"));
       }
@@ -245,7 +253,7 @@ export default function UploadModal({
   // ── Serie upload ─────────────────────────────────────────────────────────────
   const uploadSerie = useCallback(async () => {
     if (serieFiles.length === 0) return;
-    abortRef.current = false;
+    const run = ++runRef.current;
     setStatus("uploading");
     setErrorMsg("");
 
@@ -267,6 +275,7 @@ export default function UploadModal({
       }
     } catch { /* offline check failed: fall back to the list we already have */ }
 
+    if (runRef.current !== run) return;
     const sorted = sortEpisodes(serieFiles);
     const toUpload = sorted.filter((f) => !isKnownEpisode(f, serverNames, serverDirs));
     const preSkipped = sorted.length - toUpload.length;   // already on the server before we started
@@ -280,7 +289,7 @@ export default function UploadModal({
 
     try {
       for (let ei = 0; ei < toUpload.length; ei++) {
-        if (abortRef.current) throw new Error("Upload annullato.");
+        if (cancelled()) throw new Error("Upload annullato.");
         const epFile = toUpload[ei];
         setCurrentEpIndex(ei);
         setEpProgress(0);
@@ -296,7 +305,8 @@ export default function UploadModal({
               // Global progress = episodes done + current ep fraction
               const globalPct = Math.round(((ei + sent / total) / toUpload.length) * 100);
               setProgress(globalPct);
-            }
+            },
+            run
           );
         } catch (e: any) {
           if (!e?.duplicate) throw e;
@@ -307,7 +317,7 @@ export default function UploadModal({
       setStatus("done");
       setTimeout(() => onDone(toUpload.length - dupSkipped, preSkipped + dupSkipped), 600);
     } catch (e: unknown) {
-      if (!abortRef.current) {
+      if (runRef.current === run) {
         setStatus("error");
         setErrorMsg(e instanceof Error ? e.message : "Errore sconosciuto");
       }
@@ -315,7 +325,8 @@ export default function UploadModal({
   }, [serieFiles, serieName, existingEpNames, existingEpDirs, uploadFileChunked, onDone, UPLOAD_API, getToken, film.filmId]);
 
   const cancel = () => {
-    abortRef.current = true;
+    runRef.current++;
+    ctrlRef.current?.abort();
     setStatus("idle");
     setProgress(0);
     setEpProgress(0);
