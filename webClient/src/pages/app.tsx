@@ -84,7 +84,7 @@ const App = () => {
     <>
       <div
         className={animClass}
-        style={{ width: '100%', height: '100%', willChange: 'transform, opacity' }}
+        style={{ width: '100%', height: '100%', willChange: animClass ? 'transform, opacity' : 'auto' }}
       >
 
         {page === 'login' && (
