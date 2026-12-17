@@ -12,6 +12,7 @@ import UploadModal from "./application/upload-modal/Upload_modal";
 import StreamingPage from "./application/streaming_page";
 import SocialModal, { socialApi } from "./application/social";
 import TrashModal from "./application/trash_modal";
+import Carousel from "./application/carousel";
 
 const DB_API = "https://streamingapi.slynk.org/film.php";
 const UPLOAD_API = "https://streamingapi.slynk.org/upload.php";
@@ -429,7 +430,7 @@ export default function FilmApp({ onLogout }) {
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
                   <h3 style={{ fontSize: 16, margin: 0 }}>✨ Per Te</h3>
                 </div>
-                <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
+                <Carousel label="Per Te">
                   {personalizedFeed.map((film, i) => (
                     <FilmCard
                       key={`feed-${film.filmId}`}
@@ -444,7 +445,7 @@ export default function FilmApp({ onLogout }) {
                       onToggleWatchlist={() => toggleWatchlist(film)}
                     />
                   ))}
-                </div>
+                </Carousel>
               </section>
             )}
 
@@ -456,7 +457,7 @@ export default function FilmApp({ onLogout }) {
                     I film che hai salvato per dopo
                   </p>
                 </div>
-                <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18, marginBottom: 24 }}>
+                <Carousel label="Watchlist">
                   {watchlistFilms.map((film, i) => (
                     <FilmCard
                       key={`watchlist-${film.filmId}`}
@@ -471,7 +472,7 @@ export default function FilmApp({ onLogout }) {
                       onToggleWatchlist={() => toggleWatchlist(film)}
                     />
                   ))}
-                </div>
+                </Carousel>
               </section>
             )}
 
@@ -516,8 +517,9 @@ export default function FilmApp({ onLogout }) {
               </div>
 
             ) : (
-              // Film grid
-              <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
+              // Library: carousel normally, plain grid while searching so every result is visible
+              search ? (
+                <div className="film-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(20%,1fr))", gap: 18 }}>
                 {visible.map((film, i) => (
                   <FilmCard
                     key={film.filmId}
@@ -533,6 +535,30 @@ export default function FilmApp({ onLogout }) {
                   />
                 ))}
               </div>
+              ) : (
+                <section>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                    <h3 style={{ fontSize: 16, margin: 0 }}>🎬 Tutti i film</h3>
+                    <span style={{ fontSize: 11, color: "rgba(255,255,255,.4)" }}>{visible.length}</span>
+                  </div>
+                  <Carousel label="Tutti i film">
+                {visible.map((film, i) => (
+                  <FilmCard
+                    key={film.filmId}
+                    film={film}
+                    imdb={imdbMap[film.filmId]}
+                    delay={i * 35}
+                    pathToQuery={() => pathToQuery(film.phath)}
+                    onView={() => setModal({ type: "view", film, imdb: imdbMap[film.filmId] })}
+                    onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
+                    onEdit={() => setModal({ type: "form", film: { ...film } })}
+                    onUpload={() => setModal({ type: "upload", film })}
+                      onToggleWatchlist={() => toggleWatchlist(film)}
+                  />
+                ))}
+                  </Carousel>
+                </section>
+              )
             )}
           </>
         )}
