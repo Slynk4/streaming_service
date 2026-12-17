@@ -903,5 +903,5 @@ html {
 @media (max-width: 599px) {
   .header-add { padding: 0 11px; }
   .header-add-text { display: none; }
-  .header-search { margin-left: 0 !important; width: 100% !important; min-width: 0; flex: 1; }
+  .header-search { width: 100% !important; min-width: 0; flex: 1; }
 }

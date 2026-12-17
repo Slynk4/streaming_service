@@ -33,6 +33,7 @@ export default function Header({
                     {films.length} film
                 </span>
             </div>
+            <div style={{ flex: 1 }} />
             <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -40,7 +41,6 @@ export default function Header({
                 className="header-search"
                 style={{
                     width: 240,
-                    marginLeft: 12,
                     background: "rgba(255,255,255,.05)",
                     border: "1px solid rgba(255,255,255,.1)",
                     color: "#e6f0ed",
