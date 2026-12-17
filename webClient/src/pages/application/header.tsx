@@ -4,10 +4,12 @@ export default function Header({
     setSearch,
     search,
     films,
+    onAdd,
 }: {
     setSearch: (v: string) => void,
     search: string,
     films: unknown[],
+    onAdd: () => void,
 }) {
     return (
         <header className="app-header">
@@ -31,14 +33,14 @@ export default function Header({
                     {films.length} film
                 </span>
             </div>
-            <div style={{ flex: 1 }} />
             <input
                 value={search}
                 onChange={e => setSearch(e.target.value)}
                 placeholder="Cerca film…"
                 className="header-search"
                 style={{
-                    width: 200,
+                    width: 240,
+                    marginLeft: 12,
                     background: "rgba(255,255,255,.05)",
                     border: "1px solid rgba(255,255,255,.1)",
                     color: "#e6f0ed",
@@ -50,6 +52,10 @@ export default function Header({
                     boxSizing: "border-box",
                 }}
             />
+            <button className="header-add" onClick={onAdd} title="Aggiungi film o serie">
+                <span className="header-add-plus">+</span>
+                <span className="header-add-text">Aggiungi</span>
+            </button>
         </header>
     );
 }

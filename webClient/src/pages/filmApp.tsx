@@ -372,12 +372,11 @@ export default function FilmApp({ onLogout }) {
         }}
         onSocial={() => { setRoomSnap(null); setSocialOpen(true); }}
         onTrash={() => setTrashOpen(true)}
-        onAdd={() => setModal({ type: "form", film: { durataFilm: "", phath: "" } })}
         onAccount={() => setAccountOpen(true)}
       />
 
       <div className="app-shell">
-      <Header setSearch={setSearch} search={search} films={films} />
+      <Header setSearch={setSearch} search={search} films={films} onAdd={() => setModal({ type: "form", film: { durataFilm: "", phath: "" } })} />
 
       {trashOpen && (
         <TrashModal
