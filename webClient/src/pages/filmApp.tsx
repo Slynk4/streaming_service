@@ -228,6 +228,24 @@ export default function FilmApp({ onLogout }) {
     }
   };
 
+  const toggleWatchlist = async (film) => {
+    const next = !film.watchlist;
+    try {
+      const res = await fetch(`${DB_API}/${film.filmId}`, {
+        method: "PUT",
+        headers: authHdr(),
+        body: JSON.stringify({ watchlist: next }),
+      });
+      const payload = await res.json();
+      if (isUnauthorized(res.status, payload)) { onLogout(); return; }
+      if (!res.ok || !payload?.success) throw new Error(apiErrorMessage(payload, "Errore watchlist"));
+      setFilms((prev) => prev.map((f) => f.filmId === film.filmId ? { ...f, watchlist: next } : f));
+      showToast(next ? "Aggiunto alla watchlist" : "Rimosso dalla watchlist");
+    } catch (e) {
+      showToast(e.message, false);
+    }
+  };
+
   const syncWatchingState = async (filmId, currentTime, finished = false) => {
     try {
       const watchSeconds = Math.max(0, Number(currentTime || 0));
@@ -424,6 +442,7 @@ export default function FilmApp({ onLogout }) {
                       onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                       onEdit={() => setModal({ type: "form", film: { ...film } })}
                       onUpload={() => setModal({ type: "upload", film })}
+                      onToggleWatchlist={() => toggleWatchlist(film)}
                     />
                   ))}
                 </div>
@@ -450,6 +469,7 @@ export default function FilmApp({ onLogout }) {
                       onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                       onEdit={() => setModal({ type: "form", film: { ...film } })}
                       onUpload={() => setModal({ type: "upload", film })}
+                      onToggleWatchlist={() => toggleWatchlist(film)}
                     />
                   ))}
                 </div>
@@ -510,6 +530,7 @@ export default function FilmApp({ onLogout }) {
                     onStream={() => setStreaming({ film, imdb: imdbMap[film.filmId] })}
                     onEdit={() => setModal({ type: "form", film: { ...film } })}
                     onUpload={() => setModal({ type: "upload", film })}
+                      onToggleWatchlist={() => toggleWatchlist(film)}
                   />
                 ))}
               </div>

@@ -860,9 +860,19 @@ html {
   .app-header { padding: 8px 12px; }
 }
 
-.card-info-btn { position: absolute; top: 7px; right: 7px; z-index: 2; opacity: 0; transition: opacity .2s; }
-.card:hover .card-info-btn { opacity: 1; }
-@media (hover: none) { .card-info-btn { opacity: 1; } }
+.card-corner { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.card-pill {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px;
+  border-radius: 999px; border: 1px solid rgba(255,255,255,.35); cursor: pointer;
+  background: rgba(10,14,13,.82); backdrop-filter: blur(6px); color: #fff;
+  font-family: inherit; font-size: 12px; font-weight: 700; white-space: nowrap;
+  opacity: 0; transform: translateY(-3px); transition: opacity .2s, transform .2s, background .15s, color .15s, border-color .15s;
+}
+.card:hover .card-pill, .card-pill:focus-visible, .card-pill-on { opacity: 1; transform: none; }
+.card-pill:hover { background: linear-gradient(135deg,#e8734a,#f5a623); border-color: transparent; color: #111; }
+.card-pill-on { background: rgba(245,166,35,.22); border-color: rgba(245,166,35,.7); color: #f5c36b; }
+.card-pill-on:hover { color: #111; }
+@media (hover: none) { .card-pill { opacity: 1; transform: none; padding: 0 9px; } .card-pill-text { display: none; } }
 
 /* Account page */
 .account-wrap { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }

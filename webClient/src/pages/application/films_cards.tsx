@@ -6,6 +6,7 @@ function FilmCard({
         onEdit,
         onUpload,
         onStream,
+        onToggleWatchlist,
         pathToQuery
     } : {
         film : any,
@@ -15,6 +16,7 @@ function FilmCard({
         onEdit : any,
         onUpload : any,
         onStream ?: any,
+        onToggleWatchlist ?: any,
         pathToQuery : Function
     }) {
 
@@ -60,27 +62,22 @@ function FilmCard({
               modificabile
             </div>
           )}
-          {film.watchlist && (
-            <div
-              className="chip"
-              style={{
-                position:"absolute",
-                top:7,
-                right:7,
-                background:"rgba(245, 166, 35, .18)",
-                border:"1px solid rgba(245, 166, 35, .45)",
-                color:"#f5c36b",
-              }}
-            >
-              Watchlist
-            </div>
-          )}
-
-          <button
-            className="btn btn-ghost btn-sm card-info-btn"
-            title="Dettagli"
-            onClick={e => { e.stopPropagation(); onView(); }}
-          >ⓘ</button>
+          <div className="card-corner" onClick={e => e.stopPropagation()}>
+            <button className="card-pill" onClick={onView} title="Dettagli">
+              <span>ⓘ</span><span className="card-pill-text">Dettagli</span>
+            </button>
+            {onToggleWatchlist && (
+              <button
+                className={`card-pill${film.watchlist ? " card-pill-on" : ""}`}
+                onClick={onToggleWatchlist}
+                title={film.watchlist ? "Rimuovi dalla watchlist" : "Aggiungi alla watchlist"}
+                aria-pressed={!!film.watchlist}
+              >
+                <span>{film.watchlist ? "★" : "☆"}</span>
+                <span className="card-pill-text">{film.watchlist ? "In watchlist" : "Watchlist"}</span>
+              </button>
+            )}
+          </div>
 
           <div className="card-actions">
             {!locked && <button className="btn btn-ghost btn-sm"  onClick={e => { e.stopPropagation(); onEdit(); }}>✏</button>}
