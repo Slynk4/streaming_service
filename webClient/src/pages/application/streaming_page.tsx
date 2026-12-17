@@ -466,35 +466,6 @@ function StreamingPage({
         <div style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column", gap: isMobile ? 4 : 6 }}>
           {/* Action buttons — top, fixed max-width */}
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap-reverse", alignSelf: "end", alignItems: "end" }}>
-            {isSerie && (
-              <button
-                className="btn btn-upload"
-                style={{ padding: "9px 18px", fontSize: 14, maxWidth: 400, background: "rgba(99,102,241,.18)", border: "1px solid rgba(99,102,241,.3)", color: "#a5b4fc", alignSelf: "end" }}
-                onClick={onUpload}
-              >
-                ➕ Aggiungi Episodi{episodes.length > 0 ? ` (${episodes.length} caricati)` : ""}
-              </button>
-            )}
-            {isSerie && currentEp && onDeleteEpisode && (
-              <button
-                className="btn btn-danger"
-                style={{ padding: "9px 14px", fontSize: 14, alignSelf: "end" }}
-                title="Sposta questo episodio nel cestino (ripristinabile per 24 ore)"
-                onClick={() => onDeleteEpisode(currentEp.filename)}
-              >
-                🗑 Elimina episodio
-              </button>
-            )}
-            {isSerie && onDeleteSerie && (
-              <button
-                className="btn btn-danger"
-                style={{ padding: "9px 14px", fontSize: 14, alignSelf: "end" }}
-                title="Sposta tutta la serie nel cestino (ripristinabile per 24 ore)"
-                onClick={onDeleteSerie}
-              >
-                🗑 Elimina serie
-              </button>
-            )}
             <button className="btn btn-ghost" style={{ padding: "9px auto", fontSize: 14, maxWidth: 400, alignSelf: "end" }} onClick={onBack}> ← Libreria </button>
           </div>
 
@@ -676,8 +647,57 @@ function StreamingPage({
                 ep{epLabel(i)}
               </button>
             ))}
+            {onUpload && (
+              <button
+                onClick={onUpload}
+                title="Aggiungi episodi a questa serie"
+                style={{
+                  gridColumn: "span 2", marginBottom: "6px", padding: "5px 14px", borderRadius: 8, fontSize: 12, fontWeight: 600,
+                  border: "1px dashed rgba(255,255,255,.18)", background: "transparent",
+                  color: "rgba(255,255,255,.35)", cursor: "pointer", whiteSpace: "nowrap",
+                }}
+              >
+                + episodi
+              </button>
+            )}
           </div>
         </div>
+      )}
+
+      {isSerie && episodes.length === 0 && onUpload && (
+        <button
+          onClick={onUpload}
+          style={{ marginTop: 10, padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 600, border: "1px dashed rgba(255,255,255,.18)", background: "transparent", color: "rgba(255,255,255,.45)", cursor: "pointer" }}
+        >
+          + Aggiungi episodi
+        </button>
+      )}
+
+      {/* Destructive actions: kept out of the way, collapsed, at the very bottom */}
+      {isSerie && (onDeleteEpisode || onDeleteSerie) && (
+        <details className="danger-zone">
+          <summary>Gestisci serie</summary>
+          <div className="danger-zone-actions">
+            {currentEp && onDeleteEpisode && (
+              <button
+                className="danger-link"
+                title="Sposta questo episodio nel cestino (ripristinabile per 24 ore)"
+                onClick={() => onDeleteEpisode(currentEp.filename)}
+              >
+                🗑 Elimina episodio {epLabel(currentEpIdx)}
+              </button>
+            )}
+            {onDeleteSerie && (
+              <button
+                className="danger-link"
+                title="Sposta tutta la serie nel cestino (ripristinabile per 24 ore)"
+                onClick={onDeleteSerie}
+              >
+                🗑 Elimina serie
+              </button>
+            )}
+          </div>
+        </details>
       )}
 
     </div>
